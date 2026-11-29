@@ -11,7 +11,7 @@
 | Commissioned by | Programme Sponsor |
 | Researcher | Claude (Opus 5.5) |
 | Independent reviewer | Antigravity CLI, Gemini 4 Carbon (High), read-only, web search allowed for this run only |
-| Backlog effect | None by itself. Proposed backlog items are drafts in `AISR-0001-E_BACKLOG_DRAFTS.md`, for the Programme Sponsor to decide at a session decision point. |
+| Backlog effect | None by itself. Proposed backlog items are drafts in `AISR-0001-E_BACKLOG_DRAFTS.md`, registered in EBR-0001 v1.243 on 29 November 2026 as EBG-0185 to EBG-0194, with changes to EBG-0174, EBG-0175, EBG-0182 and EBG-0183 (Programme Sponsor decision). |
 
 ## Why this exists
 

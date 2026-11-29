@@ -2,6 +2,8 @@
 
 **Status:** Drafts for the Programme Sponsor. **Nothing here is registered in EBR-0001, and no implementation is authorised.** Each item is registered (or changed, or dropped) only by the Programme Sponsor's decision at a session decision point (ESR-0062 is open; registering them is its own approval). EBG numbers are assigned at registration; the next free number today is EBG-0185. Draft IDs (AD1, SD1, ...) exist only to refer to the items here.
 
+**Registered 29 November 2026 (EBR-0001 v1.243, Programme Sponsor decision during ESR-0062):** AD1 into EBG-0182; AD2 EBG-0185; AD3 into EBG-0183; AD4 EBG-0186; AD5 EBG-0187 (with EBG-0174 and EBG-0175 raised to Medium); AD6 EBG-0188; AD7 EBG-0189 (Candidate); SD1 EBG-0190; SD2 EBG-0191; SD3 EBG-0192; SD4 EBG-0193; SD5 EBG-0194 (Candidate). EBR-0001 is authoritative; the text below is kept as drafted. The camera sequencing decision remains open.
+
 **Source for every item:** [[AISR-0001_README|AISR-0001]] (29 November 2026, Programme Sponsor-commissioned research, Antigravity-reviewed, reviewer claims checked by Claude).
 
 **Folding (backlog-folding practice):** wherever an item fits an existing backlog entry, it is proposed as a change to that entry rather than a new one.
