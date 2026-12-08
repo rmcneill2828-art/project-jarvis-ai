@@ -93,7 +93,10 @@ def test_launcher_instruction_is_shell_safe():
 def test_build_command_for_antigravity_uses_a_gemini_model_never_claude():
     command = run_reviewer.build_command("antigravity", "Read the file x", None)
     model = command[command.index("--model") + 1]
-    assert model.startswith("gemini-") and "claude" not in model
+    assert model.startswith("gemini-")
+    # Never a Claude model, and never an orchestrator, whose routing to other
+    # models is not known (EIP-ESR0063-001 C1b).
+    assert not any(word in model for word in ("claude", "opus", "sonnet", "orchestrator"))
     assert "-c" not in command
 
 

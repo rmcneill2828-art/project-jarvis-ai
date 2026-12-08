@@ -17,8 +17,9 @@ this script never writes findings. It:
   reaches a Windows `cmd.exe` command line (Copilot is a `.cmd` shim there);
 * runs Copilot with narrowly scoped read-only `--allow-tool` rules (ESR-0060's
   `shell(git:*)`/`shell(python:*)` also allowed `git push` and `python -c`),
-  and Antigravity headless with a Gemini model - never a Claude model, so the
-  review stays independent of the Engineering Implementer;
+  and Antigravity headless with a Gemini model (`ANTIGRAVITY_MODEL`, Gemini 4
+  Carbon since ESR-0063 WP1) - never a Claude model, so the review stays
+  independent of the Engineering Implementer;
 * detects Copilot's monthly-quota failure and Antigravity's refused-tool
   abort, naming the refused command so a `--resume` is one step;
 * confirms a new `sender: reviewer` transcript entry appeared, and says so
@@ -46,10 +47,14 @@ ANTIGRAVITY_BRAIN = Path.home() / ".gemini" / "antigravity-cli" / "brain"
 REVIEWS_DIR = REPO_ROOT / ".aiems-exchange" / "reviews"
 TRANSCRIPT_DIR = REPO_ROOT / ".aiems-exchange" / "transcript"
 
-# gemini-3.1-pro-high was withdrawn from Antigravity by 13 October 2026; the Gemini
-# 3.8 Flash model is the only Gemini model it lists (the reasoning level is part of
-# the model name, so no separate --effort flag is passed).
-ANTIGRAVITY_MODEL = "gemini-3.8-flash-high"
+# Gemini 3.x is withdrawn from Antigravity (gemini-3.8-flash-high refused, 8 December
+# 2026). Gemini 4 Carbon is the tier Google describes as its deepest - a second
+# reviewer is there to catch what the first missed - at its highest offered level
+# (the level is part of the model name, so no separate --effort flag is passed).
+# Fallback, by changing this one line: gemini-4-neon-high, after a quota failure
+# or two runs past the print timeout in a session (EIP-ESR0063-001 D-1). Never a
+# Claude or orchestrator model.
+ANTIGRAVITY_MODEL = "gemini-4-carbon-high"
 RUN_TIMEOUT_SECONDS = 45 * 60
 
 EXIT_OK, EXIT_USAGE, EXIT_QUOTA, EXIT_REFUSED, EXIT_NO_VERDICT = 0, 2, 3, 4, 5

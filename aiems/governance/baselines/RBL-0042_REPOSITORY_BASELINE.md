@@ -8,7 +8,7 @@
 |-------|-------|
 | Artefact ID | RBL-0042 |
 | Title | ESR-0062 Repository Baseline (Go-Live Session B: Repository Hygiene, Household Safety Follow-ups, Voice Provisioning, Guides and the Children and Privacy Page; v0.2.1) |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Accepted |
 | Owner | Programme Sponsor & Chief Engineering Advisor |
 | Engineering Session | [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] |
@@ -107,7 +107,7 @@ ESR-0062 was **Session B of the go-live plan** ([[WR-ESR0061-001_GO_LIVE_READINE
 - 11 session commits (`8a40497..136b848`), every one gated through the real Sponsor Approval Service via `submit-response` against an approval recorded on its parent (confirmed by the session-wide review); none ungated.
 - CI on `main` green on `136b848` (run 46321052281); the informational WebKit job fails five microphone tests, unchanged.
 - At closure: pytest 1610 passed, 6 skipped (Windows); ruff clean; validator 0 errors, 313 warnings.
-- Engineering Reviewer coverage: GitHub Copilot CLI and Antigravity at every WP's design, implementation and post-commit review; a session-wide Copilot review. Antigravity could not run at closure (its Gemini 3.x model withdrawn), so the closure records were reviewed by Copilot only (ESR-0062 Section 6A).
+- Engineering Reviewer coverage: GitHub Copilot CLI and Antigravity at every WP's implementation and post-commit review; every WP's design review by Copilot alone; a session-wide Copilot review. Antigravity could not run at closure (its Gemini 3.x model withdrawn), so the closure records were reviewed by Copilot only (ESR-0062 Section 6A).
 
 ---
 
@@ -118,10 +118,10 @@ Future work against this baseline should include:
 1. This document, [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] Sections 6A (carried items) and 6B, and [[RBL-0041_REPOSITORY_BASELINE|RBL-0041]] for prior context.
 2. **Mac visit 1** (EBG-0162, EBG-0167): checks C1 to C16, measurements M1 to M5 and the clean-up of the Child's Mac, per EIP-ESR0062-004.
 3. **PCB-0001 and Capability Readiness Matrix re-audit** for ESR-0061 WP3 to WP6 and ESR-0062 (EBG-0134 cadence).
-4. **Before go-live**: EBG-0195 (the PIN-reset notice), EBG-0185 (moderation hardening against the published bypass), EBG-0190 (host-compromise posture review, before the camera items), go-live WP9 clean-machine first run, and the Claude Console spend-limit check.
+4. **Before go-live**: EBG-0195 (the PIN-reset notice), EBG-0185 (moderation hardening against the published bypass), EBG-0190 (host-compromise posture review, before the camera items), go-live WP9 clean-machine first run, the Claude Console spend-limit check, the L4 check (install `0.2.1` on the PC and run the Windows PIN reset from the real install folder), and the page's upkeep (its build script not in the repository, no automatic check against `docs/user/CHILDREN_AND_PRIVACY.md`, Anthropic's retention wording to re-read, Issues to watch). The original moderation sentence set is held privately by the Programme Sponsor; the replacement is lost.
 5. **Decisions for the Programme Sponsor**: Claude for a Child (WP5 D-4); marking `v0.2.0` superseded.
-6. `scripts/run_reviewer.py`: move Antigravity to a Gemini 4 model so the second reviewer runs again.
-7. Candidates: EBG-0184 (ten Dependabot pull requests), EBG-0180 to EBG-0183, EBG-0186 to EBG-0194, EBG-0173, EBG-0176 and EBG-0177 (after EBG-0190).
+6. ~~`scripts/run_reviewer.py`: move Antigravity to a Gemini 4 model so the second reviewer runs again.~~ Done at ESR-0063 WP1 (`gemini-4-carbon-high`).
+7. Candidates: EBG-0184 (ten Dependabot pull requests), EBG-0180 (the installed app cannot save a note), EBG-0181 to EBG-0183, EBG-0186 to EBG-0194, EBG-0173, EBG-0176 and EBG-0177 (after EBG-0190).
 
 ---
 
@@ -143,4 +143,5 @@ Future work against this baseline should include:
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 1.1 | 8 December 2026 | Claude Engineering Implementer | Wording correction only, at ESR-0063 WP1 (EIP-ESR0063-001 C3), from the two Lows of the `ESR-0062`/`WP7` post-commit review: Section 9's reviewer coverage stated as ESR-0062 records it; handover items 4 and 7 completed from ESR-0062 Section 6A; item 6 marked done. The baseline's content and its acceptance are unchanged. |
 | 1.0 | 8 December 2026 | Programme Sponsor | Accepted as the current repository baseline, superseding RBL-0041, on the Programme Sponsor's determination ("establish", Sponsor Approval Service, 2026-12-08T09:08:00Z): go-live Session B delivered WP1, WP2, WP3 and WP5 and prepared WP4, every commit gated and independently reviewed; Mac visit 1 carried. |
