@@ -2,7 +2,7 @@
 
 > *"A programme moves faster when its current state is clear, trusted and easy to reload."*
 
-**Version:** 3.50
+**Version:** 3.51
 
 ---
 
@@ -12,7 +12,7 @@
 |-------|-------|
 | Artefact ID | PST-0001 |
 | Title | Programme Status |
-| Version | 3.50 |
+| Version | 3.51 |
 | Status | Approved |
 | Owner | Programme Sponsor & Chief Engineering Advisor |
 | Approved By | Programme Sponsor |
@@ -60,13 +60,13 @@ This artefact does not record detailed engineering decisions. Detailed decisions
 | Engineering System | AI Engineering Management System (AIEMS) |
 | Repository | project-jarvis-ai |
 | Primary Branch | main |
-| Current Mode | [[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]] is the latest **closed** session (7 November 2026); **ESR-0062 is open** (8 November 2026) as **Session B of the go-live plan**: repository hygiene (WP1), household safety follow-ups (WP2), voice provisioning (WP3), Mac visit 1 (WP4), guides and the "Children and privacy" page (WP5) - see Section 4A. ESR-0061 was **Session A of the go-live plan**, extended to WP1-WP6 and closed after WP6 with the Mac checks carried forward: release gate and governance (WP1), platform hardening and macOS builds (WP2), **Ollama first with confirmed, metered Claude escalation** (WP3), the **Guardian experience redesign** (WP4), **setup, settings and per-profile data rights** (WP5), and **household safety** - the Administrator PIN, moderation of Child and Guest conversations, consent before a child may ask Claude, the child's first-use explanation (WP6). Session-wide **WP7** (Copilot Conditional Pass, all dispositioned; Antigravity's technology and security review triaged); **WP8** Establish [[RBL-0041_REPOSITORY_BASELINE|RBL-0041]]. Full detail in [[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]]. |
-| Current Repository Baseline | [[RBL-0041_REPOSITORY_BASELINE|RBL-0041]], accepted at ESR-0061 WP8. |
-| Current Product Capability Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] v3.1 - content re-audited at ESR-0061 WP1b (6 October 2026); **the capabilities WP3 to WP6 added are not yet re-audited into it** (RBL-0041 handover item 2). [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v3.1, same. |
+| Current Mode | [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] is the latest **closed** session (8 December 2026). No session is currently open. It was **Session B of the go-live plan**: repository hygiene (WP1), household safety follow-ups - household notes hidden from a Child, the idle lock, backend hardening (WP2), voice provisioning on Windows and macOS (WP3), Mac visit 1 **prepared but not done, carried** (WP4: release `v0.2.0`, the first macOS installer, and the PC baseline), and the guides and the public "Children and privacy" page (WP5), released as **`v0.2.1`** and published 21 November 2026. Outside the plan, each gated: libc 0.2.191, and AISR-0001 (local AI accuracy and security research) with its backlog EBG-0185 to EBG-0194. Session-wide **WP6** (Copilot Conditional Pass, five Mediums dispositioned; EBG-0195 registered); **WP7** Establish [[RBL-0042_REPOSITORY_BASELINE|RBL-0042]]. Full detail in [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]], Section 6A for everything carried. |
+| Current Repository Baseline | [[RBL-0042_REPOSITORY_BASELINE|RBL-0042]], accepted at ESR-0062 WP7. |
+| Current Product Capability Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] v3.1 - content re-audited at ESR-0061 WP1b (6 October 2026); **the capabilities ESR-0061 WP3 to WP6 and ESR-0062 added are not yet re-audited into it** (RBL-0042 handover item 3). [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v3.1, same. |
 | Repository Product Capability Assessment | [[RPCA-0001_REPOSITORY_PRODUCT_CAPABILITY_ASSESSMENT|RPCA-0001]] completed and accepted. |
-| Current Phase | [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] open (8 November 2026), go-live Session B. [[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]] closed (7 November 2026) / go-live Session A delivered; go-live WP7 to WP9 (voice provisioning, guides and the "Children and privacy" page, clean-machine first run) and the Mac visit remain. |
-| Current Workflow | AIEMS Engineering Workflow v3 with Engineering Ecosystem Synchronisation working practice. Every commit gated through the real Sponsor Approval Service (`submit-response`). Two independent reviewers, run one after the other: GitHub Copilot CLI (permanent Engineering Reviewer; monthly quota resets on the 1st) and Antigravity (D19 second reviewer); a local `gpt-oss-20b` advisory pre-screen (D29). Child-facing wording needs the Programme Sponsor's own approval. CI is a working gate with branch protection on `main`, including macOS and Windows jobs. |
-| Current Engineering Objective | [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] Section 5: go-live Session B, objective and WP order approved by the Programme Sponsor (8 November 2026); camera on request (EBG-0176) after go-live; EBG-0171 option A (household notes hidden from a Child). [[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]] closed: EBG-0110, 0130, 0157, 0161, 0163, 0164, 0165, 0166 and 0169 Completed; EBG-0170 to EBG-0177 registered. RBL-0041 established. See [[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]] Section 6A for everything carried forward. |
+| Current Phase | No session currently open. [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] closed (8 December 2026) / go-live Session B delivered apart from Mac visit 1; go-live WP9 (clean-machine first run), the Mac visit and the before-go-live safety items (EBG-0195, EBG-0185, EBG-0190) remain. |
+| Current Workflow | AIEMS Engineering Workflow v3 with Engineering Ecosystem Synchronisation working practice. Every commit gated through the real Sponsor Approval Service (`submit-response`). Two independent reviewers, run one after the other: GitHub Copilot CLI (permanent Engineering Reviewer; monthly quota resets on the 1st) and Antigravity (D19 second reviewer; **cannot run since 8 December 2026** until `scripts/run_reviewer.py` moves to a Gemini 4 model); a local `gpt-oss-20b` advisory pre-screen (D29). Child-facing wording needs the Programme Sponsor's own approval. CI is a working gate with branch protection on `main`, including macOS and Windows jobs. |
+| Current Engineering Objective | No session currently open. [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] closed: EBG-0168, 0171, 0172, 0178 and 0179 Completed; EBG-0167 delivered (open until the real-Mac check); EBG-0180 to EBG-0195 registered. RBL-0042 established. See [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] Section 6A for everything carried forward. |
 
 ---
 
@@ -100,27 +100,27 @@ These practices are not formal AIEMS standards unless separately reviewed and st
 
 # 4A. Current Engineering Focus
 
-[[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] is **Open** (8 November 2026), at the Programme Sponsor's direct request, as **Session B of the go-live plan**. The Programme Sponsor approved the objective and Work Package order: **WP1** repository hygiene (CI to Node 24, Dependabot triage, the moderation sentence set moved to a durable place); **WP2** household safety follow-ups (EBG-0171 option A, the idle lock, EBG-0172); **WP3** voice provisioning (EBG-0167); **WP4** Mac visit 1 (EBG-0162, about 21 November 2026); **WP5** guides and the "Children and privacy" page (EBG-0168). Camera on request (EBG-0176) comes after go-live; its design may be drafted in this session. **WP1 complete** (`a21984e`, 8 November 2026): CI on Node 24 with every action pinned to a verified commit, the open pull requests settled, dependencies updated; post-commit review Pass from both reviewers. **WP2 complete** (`765b5f6`, 8 November 2026): household notes only for an Adult or Administrator, the 15-minute idle lock, backend hardening of paths, addresses and speech; post-commit review Pass from both reviewers. **WP3 complete** (`56f4080`, 8 November 2026): voice downloaded in the app by an Adult or Administrator, every file checked before use, loaded in the background (a voice problem never stops start-up, EBG-0179), the packaged backend carrying the voice and checked in CI on Windows and macOS; post-commit review Pass from both reviewers.
+[[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] is **Closed** (8 December 2026). Opened 8 November 2026 at the Programme Sponsor's direct request as **Session B of the go-live plan** ([[WR-ESR0061-001_GO_LIVE_READINESS_REVIEW_AND_WORK_PACKAGE_PLAN|WR-ESR0061-001]]), and closed by the Programme Sponsor with Mac visit 1 carried forward.
+
+**WP1** (Complete, `a21984e`): CI on Node 24 with every action pinned to a verified commit; 21 pull requests settled, every update applied through the approval gate.
+
+**WP2** (Complete, `765b5f6`): household notes hidden from a Child (EBG-0171, option A); the 15-minute idle lock; backend validation of paths, endpoint schemes and speech text (EBG-0172); the reviewer command-form rule (EBG-0178).
+
+**WP3** (Complete, `56f4080`): voice downloaded in the app by an Adult or Administrator, every file checked before use, loaded in the background (a voice problem never stops start-up, EBG-0179); the packaged backend speaks and hears, checked in CI on Windows and macOS (EBG-0167, open until the real-Mac check).
+
+**WP4** (Prepared, carried): release `v0.2.0` (`dccc40c`), the first macOS installer, with the real voice round trip passing on Windows and Apple Silicon; the PC classifier baseline. The visit itself was not done.
+
+**WP5** (Complete, `db0f9ef`, EBG-0168): the data map (kept honest by a test), the user guide and parents' guide, and the public "Children and privacy" page, published at `https://rmcneill2828-art.github.io/AI-Project/` and linked from the consent screen; released as **`v0.2.1`** (21 November 2026). Claude for a Child stays off until the Programme Sponsor decides.
+
+**Outside the plan**, each gated: libc 0.2.191 and EBG-0184 (`1adb434`); AISR-0001 research (`2f03ce0`), its backlog EBG-0185 to EBG-0194 (`16a1525`) and EBG-0190 placed before the camera items (`136b848`).
+
+**Session-wide WP6**: Copilot Conditional Pass, no High; five Mediums - the records fixed, the AISR-0001 publication accepted by the Programme Sponsor, and the PIN-reset notice (the guides corrected, EBG-0195 registered, High, before go-live).
+
+**Session-wide WP7** (Repository Baseline Determination): **Establish** [[RBL-0042_REPOSITORY_BASELINE|RBL-0042]].
 
 ## Prior Session: ESR-0061
 
-[[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]] is **Closed** (7 November 2026). Opened 6 October 2026 at the Programme Sponsor's direct request as **Session A of the go-live plan** ([[WR-ESR0061-001_GO_LIVE_READINESS_REVIEW_AND_WORK_PACKAGE_PLAN|WR-ESR0061-001]]), extended by Programme Sponsor direction to WP3-WP6, paused for a household PC rebuild and resumed 7 November 2026.
-
-**WP1** (Complete): go-live governance, the v1.0 release gate (EBG-0130), the register status check and Antigravity as the second reviewer (EBG-0169).
-
-**WP2** (Complete): platform hardening and macOS builds in CI (EBG-0162 stays open for the real-Mac checks).
-
-**WP3** (Complete, ADR-0023): Ollama on each machine for every conversation; Claude only on a confirmed, profile-bound, metered escalation; OpenAI and Gemini unregistered; local model setup (EBG-0163).
-
-**WP4** (Complete): the Guardian experience redesign and presence Orb (EBG-0164).
-
-**WP5** (Complete): setup, settings, privacy and per-profile data rights (EBG-0165, EBG-0110).
-
-**WP6** (Complete, EBG-0166): the Administrator PIN; local moderation of Child and Guest conversations (Llama Guard 3, on the processor, failing closed); consent before a child may ask Claude, **kept off until the "Children and privacy" page is published** (Programme Sponsor); the child's first-use explanation and the Children and safety view. Every child-facing text approved by the Programme Sponsor.
-
-**Session-wide WP7**: Copilot Conditional Pass (six Mediums: the export fixed in code, the records corrected, the Claude-for-a-Child rule decided); Antigravity's independent technology and security review ([[WR-ESR0061-002_TECHNOLOGY_AND_SECURITY_LANDSCAPE_REVIEW|WR-ESR0061-002]]) triaged - an Adult or Administrator session no longer survives a restart once a PIN is set, and the rest registered (EBG-0171 to EBG-0175), with the Programme Sponsor's camera items (EBG-0176, the priority; EBG-0177, after go-live).
-
-**Session-wide WP8** (Repository Baseline Determination): **Establish** [[RBL-0041_REPOSITORY_BASELINE|RBL-0041]].
+[[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]] is **Closed** (7 November 2026). Session A of the go-live plan: release gate and governance, platform hardening and macOS builds, Ollama first with confirmed, metered Claude escalation, the Guardian redesign, setup and per-profile data rights, and household safety (the Administrator PIN, Child and Guest moderation, consent before a child may ask Claude). Session-wide WP7 Conditional Pass; WP8 Establish - RBL-0041 accepted; retained for lineage, no longer the latest closed session or latest baseline. Full detail in [[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]].
 
 ---
 
@@ -136,13 +136,7 @@ These practices are not formal AIEMS standards unless separately reviewed and st
 
 ---
 
-## Prior Session: ESR-0058
-
-[[ESR-0058_ENGINEERING_SESSION_REPORT|ESR-0058]] is **Closed** (16 September 2026). Six Work Packages: GitHub Copilot CLI appointed permanent Engineering Reviewer (WP1/WP2, EBG-0126); BRD-0001 recovery (WP3); Home Assistant read-only agent (WP4); Playwright reliability fix (WP5); Memory Management UXP (WP6). Session-wide WP7 genuine Copilot CLI review - Conditional Pass. WP8: Establish - RBL-0038 accepted; retained for lineage, no longer the latest closed session or latest baseline. Full detail in [[ESR-0058_ENGINEERING_SESSION_REPORT|ESR-0058]].
-
----
-
-PST-0001 records ESR-0061 as closed, with no session currently open. It does not itself approve implementation outside separately authorised engineering work. Full historical detail remains in each session's own report and [[REG-0001_CONTROLLED_ARTEFACT_REGISTER|REG-0001]]'s version history.
+PST-0001 records ESR-0062 as closed, with no session currently open. It does not itself approve implementation outside separately authorised engineering work. Full historical detail remains in each session's own report and [[REG-0001_CONTROLLED_ARTEFACT_REGISTER|REG-0001]]'s version history.
 
 ---
 
@@ -370,11 +364,11 @@ Approved standards remain current. ESR-0007 methodology outcomes are working pra
 |------|--------|-------|
 | Current Engineering Session | See Section 3 (Current Mode) / Section 4A (Current Engineering Focus) | This row and the next previously restated Section 3/4A's own facts independently and drifted stale for five sessions (ESR-0027 through ESR-0031) while Section 3/4A were kept current throughout - restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source instead of duplicating it. |
 | Current Repository Baseline | See Section 3 (Current Mode block) | As above - restructured to reference the single authoritative source rather than restate it independently. |
-| Current Product Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] | v2.20 - content-refreshed during ESR-0059, pointer-synced at ESR-0060 WP4 (RBL-0040). Sibling [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v2.20, same. |
+| Current Product Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] | v3.1 - content re-audited at ESR-0061 WP1b; the capabilities ESR-0061 WP3 to WP6 and ESR-0062 added are not yet re-audited into it (corrected at ESR-0062 closure from a stale v2.20 citation). Sibling [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v3.1, same. |
 | Current Roadmap | [[JRM-0001_PROJECT_ROADMAP|JRM-0001]] | v1.16 (corrected from a stale v1.13 citation found during this same ESR-0031 sweep) - the programme's forward-looking sequencing artefact, cross-referenced from PBK-0001's Backlog Progression Analysis. Its own Track A/B tables have been separately flagged (PST-0001 history, ESR-0028/ESR-0029/ESR-0030) as not reflecting several sessions' progress - not re-verified or corrected by this sweep, which addressed this row's version citation only. |
 | Current Review State | See Section 4A (Current Engineering Focus) | Restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently. |
-| Next Required Activity | None - ESR-0061 formally closed. Next: Programme Sponsor to select the next engineering session's objective (see Next Work Package Candidate). | [[ESR-0061_ENGINEERING_SESSION_REPORT|ESR-0061]] Engineering Session Report v1.0 and the session formally closed. |
-| Next Work Package Candidate | Refreshed at ESR-0062 opening (8 November 2026). Decided by the Programme Sponsor: [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] WP4 (Mac visit 1, about 21 November 2026), then WP5. WP1 committed `a21984e`, WP2 `765b5f6` and WP3 `56f4080`, 8 November 2026. Still to place after ESR-0062: go-live WP9 clean-machine first run; the PCB-0001 re-audit; EBG-0173 (streaming); EBG-0176 (camera on request, after go-live by Programme Sponsor decision). | ESR-0062 WP2 decided; the rest candidates only. |
+| Next Required Activity | None - ESR-0062 formally closed. Next: open ESR-0063 and the Programme Sponsor selects its objective (see Next Work Package Candidate). | [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] Engineering Session Report v1.0 and the session formally closed. |
+| Next Work Package Candidate | Refreshed at ESR-0062 closure (8 December 2026). Candidates for ESR-0063, all before go-live unless stated: `scripts/run_reviewer.py` moved to a Gemini 4 model (so Antigravity runs again); **EBG-0195** (the PIN-reset notice, High); **EBG-0185** (moderation hardening against the published bypass, High); **EBG-0190** (host-compromise posture review, before the camera items); Mac visit 1 (EBG-0162, EBG-0167) when the Mac is available; EBG-0184 (ten Dependabot pull requests); go-live WP9 clean-machine first run; the PCB-0001 re-audit; EBG-0182 and EBG-0183 (honesty). Decisions for the Programme Sponsor: Claude for a Child (WP5 D-4); marking `v0.2.0` superseded. After go-live: EBG-0176 and EBG-0177 (cameras), EBG-0191 to EBG-0193. | Candidates only; the Programme Sponsor selects at ESR-0063 WP0B. |
 | ESR-0032 Delivered Scope | See Section 4A (Current Engineering Focus) for full detail. | Restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently, avoiding the previous per-session-named-row pattern (`ESR-0026 Delivered Scope`) that had itself gone stale for five sessions. |
 | GIA-BOOT Proof of Concept | Complete | Accepted as Proof of Concept; further GIA implementation deferred - blocks Knowledge Graph Phases 3-4 (EBG-0055 note). |
 | Deferred Work | Recorded | Guardian Memory implementation (MDS-0001 Section 6.2 Personal Memory delivered at ESR-0027 WP1 as EBG-0080, `jarvis/memory/` now holds a real consent-gated implementation; MDS-0001 Section 6.3 Shared Family Memory not yet built), Conversation Engine expansion, Guardian Developer Console, Guardian Orb knowledge-graph Phases 2-4 ([[EBR-0001_ENGINEERING_BACKLOG_REGISTER|EBR-0001]] EBG-0055 - Phase 1-2 delivered), true 3D rendering and live animation of the Orb (explicitly deferred), a real network-facing Guardian interface (requirements now defined by ADR-0020, none built) remain deferred. **EAC and GDP-0001** tracked as EBG-0059/GDP-0001 per the ESR-0021 WP6 historical audit, superseded in intent by JRM-0001. Both OpenAI and Gemini are live-validated and one is wired into the default production route (EBG-0070, Complete); Ollama is now also wired as a local fallback (EBG-0075, ESR-0026 WP1, Complete); Sentinel's `TrustTierPolicy` classification model is now wired into that same production runtime as of ESR-0024 WP1 (EBG-0074, Complete), so [[GAM-0001_GUARDIAN_AUTHORITY_AND_BOUNDARY_MODEL|GAM-0001]]'s authority model is genuinely in the decision path - though no production call site yet varies request shape per Guardian action, so this is not yet observable as a live behaviour change (Guardian's Action faculty remains Not Started, gated behind EBG-0021). Anthropic/OpenRouter provider adapters approved in principle (PEM-001) but not yet implemented. Claude&harr;Codex engineering bridge (EBG-0057) is now proven in genuine real use across seven consecutive entire sessions (ESR-0026 through ESR-0032); REA (execution-automation agent) remains its own future-phase scope, not yet actioned. |
@@ -388,11 +382,11 @@ Approved standards remain current. ESR-0007 methodology outcomes are working pra
 | Item | Status |
 |------|--------|
 | Repository Health | Good |
-| Repository Acceptance | Accepted through [[RBL-0041_REPOSITORY_BASELINE|RBL-0041]] |
+| Repository Acceptance | Accepted through [[RBL-0042_REPOSITORY_BASELINE|RBL-0042]] |
 | Current Repository Baseline | See Section 3 (Current Mode block) - restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently. |
-| Product Capability Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] v3.1 (content re-audited at ESR-0061 WP1b; WP3 to WP6 not yet re-audited); sibling [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v3.1 (same) |
+| Product Capability Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] v3.1 (content re-audited at ESR-0061 WP1b; ESR-0061 WP3 to WP6 and ESR-0062 not yet re-audited); sibling [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v3.1 (same) |
 | Latest Repository Product Capability Assessment | [[RPCA-0001_REPOSITORY_PRODUCT_CAPABILITY_ASSESSMENT|RPCA-0001]] |
-| Current Activity | See Section 3 (Current Mode) / Section 4A (Current Engineering Focus) - restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently. Latest figures (ESR-0061 closure, re-run by the Engineering Implementer): `python scripts/validate_repository.py` 0 errors, 311 warnings; pytest 1461 passed, 4 skipped (Windows), 1465 passed (Linux); Playwright 192 passed, 5 skipped; cargo test 19 passed, 1 ignored. |
+| Current Activity | See Section 3 (Current Mode) / Section 4A (Current Engineering Focus) - restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently. Latest figures (ESR-0062 closure, re-run by the Engineering Implementer): `python scripts/validate_repository.py` 0 errors, 313 warnings; pytest 1610 passed, 6 skipped (Windows); CI green on `136b848` (run 46321052281). |
 
 ---
 
@@ -747,6 +741,7 @@ PST-0001 should remain concise and must not duplicate detailed controlled artefa
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 3.51 | 8 December 2026 | Claude Engineering Implementer | ESR-0062 formally closed: full closure sweep - Current Mode, Baseline (RBL-0042), Product Baseline (re-audit still owed; the stale v2.20 citation in Section 8 corrected), Phase, Workflow (Antigravity cannot run until its model is updated) and Objective; Section 4A rewritten (it had stopped at WP3, session-wide review Low); prior-session window shifted; next activity and candidates refreshed. |
 | 3.50 | 8 November 2026 | Claude Engineering Implementer | ESR-0062 WP3 complete (56f4080); Next Work Package Candidate moved to WP4. |
 | 3.49 | 8 November 2026 | Claude Engineering Implementer | ESR-0062 WP2 complete (765b5f6); Next Work Package Candidate moved to WP3. |
 | 3.48 | 8 November 2026 | Claude Engineering Implementer | ESR-0062 WP1 complete (a21984e); Next Work Package Candidate moved to WP2. |

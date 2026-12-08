@@ -82,3 +82,5 @@ Result key: **Confirmed** (checked at the source or in code), **Partly**, **Not 
 ## Caution: public repository
 
 The repository is public. Files A, C and E describe a published bypass of the safety checker and note that JARVIS is currently exposed to it. The attack paper and its code are public, so this adds little to what an attacker already has. Even so, the project's precedent is to keep material that maps "ways past" the checker out of the public tree: the moderation sentence set is held privately. **The Programme Sponsor should decide whether to commit these files before the moderation hardening ships, or to hold them back until it does.**
+
+**Decided by the Programme Sponsor, 8 December 2026 (ESR-0062 closure, session-wide review M2): accept as committed.** The files stay in the public repository; the remedy is the moderation hardening, EBG-0185 (High).

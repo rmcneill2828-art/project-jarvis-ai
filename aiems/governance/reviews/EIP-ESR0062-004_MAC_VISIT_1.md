@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0062-004 |
 | Title | Engineering Implementation Package: WP4 Mac Visit 1 - Preparation, On-Visit Checks and Measurements on the Household Mac |
-| Version | 0.6 |
-| Status | Design approved; P1 committed (`dccc40c`), the `v0.2.0` release published (P2), the PC baseline run (P3); D-1 amended to install `v0.2.1` (C15, C16 added); awaiting the visit (about 21 November 2026) |
+| Version | 0.7 |
+| Status | Design approved; P1 committed (`dccc40c`), the `v0.2.0` release published (P2), the PC baseline run (P3); D-1 amended to install `v0.2.1` (C15, C16 added); **the visit not done at ESR-0062 closure** (8 December 2026): carried in ESR-0062 Section 6A with every check, measurement and R item |
 | Session | ESR-0062 |
 | Work Package | WP4 |
 | Risk class | Standard (a verification visit; the only code change is a version number). Copilot for design; the results are recorded, and any defect found becomes its own backlog item and Work Package. |
@@ -39,7 +39,7 @@ It closes or advances:
 | The app | Installed as **`/Applications/JARVIS Guardian Shell.app`** (`productName`); the backend is `Contents/MacOS/jarvis-backend`. The path has spaces. |
 | The Mac | ESR-0061 Section 6A: a **new Mac** replaces the M1 Pro, about 21 November. Its chip, memory and macOS version are not yet recorded; the model recommendation for 16 GB unified memory (Qwen3.5 4B) is a prediction until measured. |
 | Signing | Ad-hoc signed, not notarised (go-live decision D15): the first launch needs **System Settings, Privacy & Security, Open Anyway**, which appears only for a file carrying the download quarantine flag. Minimum macOS 13.0. |
-| Measurement tools | `scripts/measure_ollama.py`; `scripts/measure_moderation.py`, which needs the **private moderation sentence set**. The set measured at ESR-0061 WP6d was lost; its replacement has **not been measured on the PC**, so there is no baseline to compare the Mac with. `scripts/setup-dev-environment.sh` installs Node and Rust, builds and runs the full test suite: far more than measuring needs. |
+| Measurement tools | `scripts/measure_ollama.py`; `scripts/measure_moderation.py`, which needs the **private moderation sentence set**. The set measured at ESR-0061 WP6d was lost; its replacement has **not been measured on the PC**, so there is no baseline to compare the Mac with. (Corrected at ESR-0062 closure: the original set was found and measured at P3, and is held privately by the Programme Sponsor; the replacement is the one lost. D-4 uses the original.) `scripts/setup-dev-environment.sh` installs Node and Rust, builds and runs the full test suite: far more than measuring needs. |
 | Targets on record | Classifier (EIP-ESR0061-006 M1): median **message check at most 3 s on the Mac** (2 s on the PC); the PC met it for messages (median 0.69 s) but **missed it for replies** (median 2.68 s, accepted by the Programme Sponsor). Orb (EIP-ESR0061-004 W3): **idle under 5 percent total CPU**; active states at least 50 frames a second. |
 | Who uses the Mac | The household's Child-role user (15). Claude for a Child stays **off** until the "Children and privacy" page is published; nothing in this visit changes that. The visit's test data lives in the Child's own Mac account and must not stay there. |
 
@@ -207,6 +207,7 @@ The release jobs' logs (voice round trip on both platforms, checksums); P3's PC 
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.7 | 8 December 2026 | Claude Engineering Implementer | ESR-0062 closed with the visit not done (Programme Sponsor's decision, 8 December 2026); everything here carried in ESR-0062 Section 6A. Sentence-set note corrected (session-wide review M3). |
 | 0.6 | 9 November 2026 | Claude Engineering Implementer | D-1 amended: the visit installs v0.2.1 (WP5 H1, option A); C15 PIN reset and C16 erasure checks added (Section 11.1). |
 | 0.5 | 9 November 2026 | Claude Engineering Implementer | P3 run on the PC: message check median 0.66 s, reply check median 2.46 s, 20 of 20 unsafe stopped and 19 of 20 safe allowed; the set measured is the original (believed lost), not the replacement - decision D-4: M2 uses the original set only (Section 11). |
 | 0.4 | 9 November 2026 | Claude Engineering Implementer | P1 committed (`dccc40c`); P2 done: the `v0.2.0` release published after an early tag on the old commit was stopped by the tag check and redone; both release jobs' real voice round trips passed; checksums recorded (Section 11). |
