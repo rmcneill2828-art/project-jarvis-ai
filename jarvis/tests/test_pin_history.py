@@ -483,12 +483,52 @@ def test_erasure_takes_the_name_out_of_an_unread_pin_set_notice(tmp_path):
     assert {notice["byProfile"] for notice in notices if notice["kind"] == "pinSet"} == {"a profile since erased"}
 
 
-def test_a_pin_change_clears_set_after_a_reset_because_whoever_changed_it_knows_it(tmp_path, clock):
+def test_a_pin_change_does_not_clear_set_after_a_reset(tmp_path, clock):
+    """WP2 post-commit review (Antigravity M1): the child who reset the PIN and
+    set their own knows it, so changing it once must not hide the takeover."""
+
     path = tmp_path / "profiles.db"
     service, parent, _child = _child_takes_over(path, clock)
     assert service.pin.status().set_after_reset is True
     service.select_profile(parent.id, CHILD_PIN)
-    service.change_pin(CHILD_PIN, PARENT_PIN)
+    service.change_pin(CHILD_PIN, "97531975")
     status = service.pin.status()
-    assert status.set_after_reset is False
-    assert status.last_reset_at is not None  # the reset itself is still shown
+    assert status.set_after_reset is True
+    assert status.last_reset_at is not None
+    rows = _rows(path)
+    assert rows[-1][0] == "pinChanged" and rows[-1][3] == 1  # the change is marked after a reset
+    changed = next(entry for entry in service.pin_history_entries()["entries"] if entry["kind"] == "pinChanged")
+    assert changed["afterReset"] is True
+
+
+def test_only_a_new_set_after_an_ordinary_set_clears_it(tmp_path, clock):
+    path = tmp_path / "profiles.db"
+    service = _service(path, clock)
+    parent = service.create_profile("Robert", "Administrator")
+    service.select_profile(parent.id)
+    service.set_first_pin(PARENT_PIN)
+    service.change_pin(PARENT_PIN, "97531975")
+    assert service.pin.status().set_after_reset is False  # never reset: an ordinary change
+    assert _rows(path)[-1][3] == 0
+
+
+def test_an_unread_reset_notice_from_before_the_history_is_told_and_kept(tmp_path, clock):
+    """WP2 post-commit review (Antigravity L1): a household upgraded from schema
+    6 with a reset notice not yet read must still be told, for 30 days."""
+
+    path = tmp_path / "profiles.db"
+    apply_migrations(path, PROFILE_MIGRATIONS[:6], "profile")
+    at = pin_history.iso(clock.now - timedelta(hours=2))
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "INSERT INTO profiles (id, display_name, role, created_at, share_memory_with_cloud) VALUES ('p1', 'Robert', 'Administrator', ?, 0)",
+            (at,),
+        )
+        connection.execute("INSERT INTO pin_notices (kind, at, detail) VALUES ('pinReset', ?, NULL)", (at,))
+    service = _service(path, clock)
+    parent = service.get_profile("p1")
+    first = service.signin_notices(parent)
+    assert [notice["kind"] for notice in first] == ["pinReset"] and first[0]["at"] == at
+    again = service.signin_notices(parent)
+    assert [notice["kind"] for notice in again] == ["pinReset"]
+    assert ("pinReset", None, None, 0, None) in _rows(path)

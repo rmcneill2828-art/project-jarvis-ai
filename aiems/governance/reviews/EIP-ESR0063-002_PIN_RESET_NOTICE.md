@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-002 |
 | Title | Engineering Implementation Package: WP2 A PIN Reset the Next Sign-in Cannot Hide (EBG-0195) |
-| Version | 0.5 |
-| Status | Design approved (D-1 to D-4 as recommended); built; implementation review Copilot Conditional Pass, fixed, re-check Pass; approved through the Sponsor Approval Service (2026-12-08T11:08:28Z on `6ef08c9`), deviations 1 to 6 included; Antigravity to review after commit (Programme Sponsor decision) |
+| Version | 0.6 |
+| Status | Committed `b84bb63` (CI green; post-commit review Copilot Pass, Antigravity Conditional Pass); follow-up fix WP2b built, reviewed (Copilot Pass) and approved (2026-12-08T15:58:17Z on `b84bb63`, under the name WP2) |
 | Session | ESR-0063 |
 | Work Package | WP2 |
 | Risk class | High (household safety for a 15-year-old using the Child role; identity store schema change). Both reviewers at design, implementation and post-commit. |
@@ -192,6 +192,22 @@ Built 8 December 2026. Files as Section 4A, plus `jarvis/identity/pin_history.py
 
 **Approved** by the Programme Sponsor through the Sponsor Approval Service (`ESR-0063`/`WP2`, 2026-12-08T11:08:28Z on `6ef08c9`, no note), after deviations 1 to 6 were put to the Programme Sponsor with the approval request: the built result is approved as presented, the deviations included.
 
+## 11.4 Commit, post-commit reviews and the follow-up fix (WP2b)
+
+**Committed `b84bb63`** (approval 2026-12-08T11:08:28Z on `6ef08c9`; `submit-response` 11:14:03Z). **CI run 48063545984 green**; the informational WebKit job fails the same five microphone tests, 202 passed there (the five new PIN tests among them).
+
+**Post-commit review - Copilot: Pass** (exactly the 28 files, records agree, 114 targeted tests passed). **Antigravity (`gemini-4-carbon-high`, after its quota reset): Conditional Pass**, one Medium, two Low, two Info:
+
+| Finding | Summary | Disposition |
+|---|---|---|
+| Medium M1 | The implementation-review L1 fix let a PIN change clear "set after a reset": a child who reset the PIN, set their own and changed it once would hide the takeover from the prompt; and that change was credited to a profile name | **Fixed in WP2b**: only a new set clears it; a change of a post-reset PIN is marked and never credited to a name; red for 30 days, plain after |
+| Low L1 | An unread reset notice from a schema-6 household was dropped at the first sign-in after the upgrade | **Fixed in WP2b**: moved into the history in `take_notices`, told now and for 30 days, never duplicated |
+| Low L2 | The consent store did not share the PIN's clock | **Fixed in WP2b** |
+| Info I1 | `CHILDREN_AND_PRIVACY.md` could note the anonymised 12-month PIN-history lines at the next publication | For the `0.2.2` page refresh |
+| Info I2 | PST-0001's Section 8 wording trailed the commit | Refreshed with the WP2b records |
+
+**WP2b** (bridge `ESR-0063`/`WP2b`): `jarvis/identity/pin_history.py`, `admin_pin.py`, `service.py`, `src/AdminPin.jsx`, `jarvis/tests/test_pin_history.py` (the old L1 test reversed; three new tests). 137 targeted tests, ruff and the build clean; **Linux (`python:3.12-slim` Docker): pytest 1636 passed, 6 skipped, validator 0 errors.** **Copilot implementation review: Pass**, two Lows - the moved reset line is ordered by insertion, so a PIN set after the reset but before the old notice was first read would rank before it; **accepted**: an Administrator sign-in always reads the notices first (`profile.select` and, at start-up, `pin.takeNotices`), so a set cannot come first in practice. **Approved** by the Programme Sponsor through the Sponsor Approval Service at 2026-12-08T15:58:17Z on `b84bb63` - recorded under the parent work package's name `WP2` rather than `WP2b` (the request named WP2b; the approval came straight after it, on exactly the state built), so `submit-response` ran under `WP2`. Antigravity reviews WP2b with its next quota, before `0.2.2`.
+
 ## 11.3 For the Programme Sponsor with the approval
 
 The protection reaches a household only in a release. Recommendation: release `0.2.2` once WP3 (EBG-0185, moderation hardening, also a Child-safety fix) is committed, so both arrive together, rather than one release per WP.
@@ -202,6 +218,7 @@ The protection reaches a household only in a release. Recommendation: release `0
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.6 | 8 December 2026 | Claude Engineering Implementer | Committed b84bb63; CI green; post-commit Copilot Pass, Antigravity Conditional Pass (M1: a change hid a post-reset set). Follow-up fix WP2b built and reviewed (Copilot Pass). |
 | 0.5 | 8 December 2026 | Claude Engineering Implementer | Implementation review: Copilot Conditional Pass (M1, M2 fixed; Lows fixed or accepted), re-check Pass; Antigravity out of quota, to review after commit (Programme Sponsor decision). Windows and Linux 1634 passed. |
 | 0.4 | 8 December 2026 | Claude Engineering Implementer | Built (Section 11): six deviations and clarifications, notably EBG-0181 folded in; 20 new tests, Playwright 207 passed, a live check on the real backend. |
 | 0.3 | 8 December 2026 | Claude Engineering Implementer | Design approved, D-1 to D-4 as recommended. |

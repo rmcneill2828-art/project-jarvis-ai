@@ -281,7 +281,15 @@ class AdminPin:
                 (salt, digest, SCRYPT_N, SCRYPT_R, SCRYPT_P, now),
             ).rowcount
             if changed:
-                pin_history.insert(connection, pin_history.KIND_CHANGED, now, profile_id=changed_by_profile_id)
+                # A change of a PIN set after a reset is marked the same way, and
+                # is never credited to a profile on screen (WP2 post-commit M1).
+                pin_history.insert(
+                    connection,
+                    pin_history.KIND_CHANGED,
+                    now,
+                    profile_id=changed_by_profile_id,
+                    after_reset=pin_history.current_set_after_reset(connection),
+                )
 
     def reset(self) -> bool:
         """Remove the PIN (the command-line reset, P5) and leave a notice for
@@ -334,6 +342,14 @@ class AdminPin:
                 pin_history.insert(
                     connection, pin_history.KIND_WRONG_TRIES, wrong[1] or _iso(now), count=int(wrong[0])
                 )
+            # A reset notice left unread from before the PIN history existed
+            # (a household upgraded from schema 6) is moved into the history,
+            # so it is told now and for 30 days, not dropped (WP2 post-commit L1).
+            recorded = pin_history.latest_reset_at(connection)
+            for kind, at, _detail in rows:
+                if kind == NOTICE_RESET and (recorded is None or at > recorded):
+                    pin_history.insert(connection, pin_history.KIND_RESET, at)
+                    recorded = at
             reset_at = pin_history.latest_reset_at(connection)
             set_after_reset = pin_history.current_set_after_reset(connection)
             pin_row = connection.execute("SELECT set_at FROM admin_pin WHERE id = 1").fetchone()

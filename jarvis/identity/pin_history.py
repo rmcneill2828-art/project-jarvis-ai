@@ -101,15 +101,19 @@ def latest_reset_at(connection: sqlite3.Connection) -> str | None:
 
 
 def current_set_after_reset(connection: sqlite3.Connection) -> bool:
-    """Whether the PIN in use now was set after a reset and not changed since:
-    a change needs the current PIN, so whoever changed it knows it
-    (implementation review L1)."""
+    """Whether the PIN in use now descends from a PIN set after a reset. A
+    later change does not clear it: whoever set the PIN after the reset knows
+    it, so a change proves nothing about who that was (WP2 post-commit review,
+    Antigravity M1 - the child could reset, set their own and change it once).
+    Only a new set clears it, and a set happens only after a reset or as the
+    household's first PIN. How alarming it looks is the screen's: red for 30
+    days after the reset, then plain."""
 
     row = connection.execute(
-        "SELECT kind, after_reset FROM pin_history WHERE kind IN (?, ?, ?) ORDER BY id DESC LIMIT 1",
-        (KIND_SET, KIND_RESET, KIND_CHANGED),
+        "SELECT after_reset FROM pin_history WHERE kind IN (?, ?) ORDER BY id DESC LIMIT 1",
+        (KIND_SET, KIND_RESET),
     ).fetchone()
-    return row is not None and row[0] == KIND_SET and bool(row[1])
+    return row is not None and bool(row[0])
 
 
 class PinHistory:

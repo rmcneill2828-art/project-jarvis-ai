@@ -82,7 +82,7 @@ class ProfileService:
         # Moderation's safety events share the identity database (WP6b, M5).
         self.safety_events = SafetyEventStore(store)
         # A Child's consent to ask Claude, in the same database (WP6c, C2).
-        self.child_consents = ChildConsentStore(store)
+        self.child_consents = ChildConsentStore(store, self.pin.clock)
         # A Child's acknowledgement of the first-use explanation (WP6d, D1).
         self.child_disclosures = ChildDisclosureStore(store)
         # The PIN history the app cannot clear (ESR-0063 WP2, EBG-0195).
