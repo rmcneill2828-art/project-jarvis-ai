@@ -68,6 +68,7 @@ METHOD_CLUSTERS: dict[str, str] = {
     "pin.set": "jarvis",
     "pin.change": "jarvis",
     "pin.takeNotices": "jarvis",
+    "pin.history": "jarvis",
     "profile.setCloudMemory": "jarvis",
     "profile.export": "jarvis",
     "profile.erase": "jarvis",

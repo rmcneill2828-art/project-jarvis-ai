@@ -14,9 +14,11 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
+from jarvis.identity import pin_history
 from jarvis.identity.admin_pin import AdminPin
 from jarvis.identity.child_consent import ChildConsentStore
 from jarvis.identity.child_disclosure import ChildDisclosureStore
+from jarvis.identity.pin_history import PinHistory
 from jarvis.identity.safety_events import SafetyEventStore
 from jarvis.identity.store import ProfileRecord, ProfileStore, utc_now
 from jarvis.shared.errors import ClientFacingPermissionError, ClientFacingValueError
@@ -83,6 +85,8 @@ class ProfileService:
         self.child_consents = ChildConsentStore(store)
         # A Child's acknowledgement of the first-use explanation (WP6d, D1).
         self.child_disclosures = ChildDisclosureStore(store)
+        # The PIN history the app cannot clear (ESR-0063 WP2, EBG-0195).
+        self.pin_history = PinHistory(store, self.pin.clock)
 
     # -- The Child's first-use explanation and the safety summary (WP6d) -------
 
@@ -249,7 +253,7 @@ class ProfileService:
             if role != "Administrator":
                 msg = "The first profile must be an Administrator, who manages JARVIS for the household."
                 raise ClientFacingValueError(msg)
-            return self._store.create(record)
+            return self._store.create(record, self._administrator_added(record, None))
         active = self._store.get_active()
         if active is None or active.role != "Administrator":
             msg = "Only an Administrator can add a profile."
@@ -257,7 +261,26 @@ class ProfileService:
         if not self.pin.is_set():
             msg = "Set an Administrator PIN before adding profiles."
             raise ClientFacingPermissionError(msg)
-        return self._store.create(record)
+        return self._store.create(record, self._administrator_added(record, active.id))
+
+    @staticmethod
+    def _administrator_added(record: ProfileRecord, by_profile_id: str | None) -> Any:
+        """A new Administrator is written to the PIN history in the profile's
+        own transaction (ESR-0063 WP2, P1); other roles are not."""
+
+        if record.role != "Administrator":
+            return None
+
+        def write(connection: Any) -> None:
+            pin_history.insert(
+                connection,
+                pin_history.KIND_ADMINISTRATOR_ADDED,
+                pin_history.iso(record.created_at),
+                profile_id=by_profile_id,
+                subject_profile_id=record.id,
+            )
+
+        return write
 
     def switch_requirements(self, profile_id: str) -> dict[str, Any]:
         """What switching to `profile_id` would need, for the screen to ask for
@@ -306,18 +329,18 @@ class ProfileService:
         Recorded, with the profile's name, for the next Administrator sign-in."""
 
         active = self._require_administrator("Only an Administrator can set the PIN.")
-        self.pin.set_first(pin, active.display_name)
+        self.pin.set_first(pin, active.display_name, active.id)
         # The lock starts counting from here, never from an older session (L2).
         self._touch()
 
     def change_pin(self, current_pin: object, new_pin: object) -> None:
         """Change the PIN: an Administrator signed in, and the current PIN."""
 
-        self._require_administrator("Only an Administrator can change the PIN.")
+        active = self._require_administrator("Only an Administrator can change the PIN.")
         if not self.pin.is_set():
             msg = "No PIN is set yet."
             raise ClientFacingValueError(msg)
-        self.pin.change(current_pin, new_pin)
+        self.pin.change(current_pin, new_pin, active.id)
         self._touch()
 
     def signin_notices(self, record: ProfileRecord) -> list[dict[str, Any]]:
@@ -326,7 +349,47 @@ class ProfileService:
 
         if record.role != "Administrator":
             return []
-        return self.pin.take_notices()
+        notices = self.pin.take_notices()
+        names = {profile.id: profile.display_name for profile in self._store.list_all()}
+        for notice in notices:
+            by = notice.get("byProfile")
+            if by == pin_history.ERASED:
+                notice["byProfile"] = "a profile since erased"
+            elif by in names:
+                notice["byProfile"] = names[by]
+            # Otherwise a name kept in a notice from before the PIN history.
+        return notices
+
+    def pin_history_entries(self) -> dict[str, Any]:
+        """The PIN history for an Administrator's Settings (EIP-ESR0063-002 P4):
+        the last 12 months, newest first, runs of wrong tries and changes
+        grouped, with each profile id turned into its current name - or "a
+        profile since erased". The caller checks the role."""
+
+        names = {record.id: record.display_name for record in self._store.list_all()}
+
+        def name(profile_id: str | None) -> str | None:
+            if profile_id is None:
+                return None  # no profile: a reset from the command line
+            if profile_id == pin_history.ERASED:
+                return "a profile since erased"
+            return names.get(profile_id, "a profile since erased")
+
+        entries = []
+        for entry in self.pin_history.grouped():
+            entries.append(
+                {
+                    "kind": entry["kind"],
+                    "at": entry["at"],
+                    "firstAt": entry["firstAt"],
+                    "occurrences": entry["occurrences"],
+                    "count": entry["count"],
+                    "afterReset": entry["afterReset"],
+                    "byProfile": name(entry["profileId"]),
+                    "forProfile": name(entry["subjectProfileId"]),
+                }
+            )
+        return {"entries": entries, "recentResetAt": self.pin_history.recent_reset_at()}
 
     def _require_administrator(self, message: str) -> ProfileRecord:
         active = self._store.get_active()

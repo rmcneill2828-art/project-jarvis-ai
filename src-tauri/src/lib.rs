@@ -1559,6 +1559,16 @@ async fn take_pin_notices(
     call_backend_off_main_thread(state, app_handle, "pin.takeNotices", json!({})).await
 }
 
+/// The PIN history (ESR-0063 WP2, EBG-0195): Administrator only, enforced by
+/// the backend. Relays only, and keeps nothing.
+#[tauri::command]
+async fn pin_history(
+    state: State<'_, BackendState>,
+    app_handle: AppHandle,
+) -> Result<Value, String> {
+    call_backend_off_main_thread(state, app_handle, "pin.history", json!({})).await
+}
+
 #[tauri::command]
 async fn set_pin(
     state: State<'_, BackendState>,
@@ -1837,6 +1847,7 @@ pub fn run() {
             active_profile,
             pin_status,
             take_pin_notices,
+            pin_history,
             set_pin,
             change_pin,
             consent_status,

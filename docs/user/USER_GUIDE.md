@@ -1,6 +1,6 @@
 # JARVIS User Guide
 
-**Version 1.1, 8 December 2026, for JARVIS Guardian Shell 0.2.1.**
+**Version 1.2, 8 December 2026, for JARVIS Guardian Shell 0.2.1 and later.** The PIN history described in Section 4 arrives in the release after 0.2.1.
 
 JARVIS is an AI assistant that runs on your own computer. It answers with an AI model on the computer itself. It can also ask Claude, a service on the internet, but only when you confirm one question at a time. The [data map](DATA_MAP.md) lists everything JARVIS keeps; the [parents' guide](PARENTS_GUIDE.md) covers children.
 
@@ -58,7 +58,15 @@ To change profile, use the profile button at the top. Switching **to** an Admini
 * **Windows** (PowerShell): `& "$env:LOCALAPPDATA\JARVIS Guardian Shell\jarvis-backend.exe" --reset-admin-pin` (this is the installer's usual folder; if you chose another when installing, use that)
 * **macOS** (Terminal): `"/Applications/JARVIS Guardian Shell.app/Contents/MacOS/jarvis-backend" --reset-admin-pin`
 
-This removes the PIN; set a new one in Settings. The next person to sign in as an Administrator is told the PIN was reset. Anyone who can use the computer's account can run this command, and while the PIN is removed they can also sign in as the Administrator and see that notice first, so do not rely on the notice alone: if you are no longer asked for the PIN, assume it was reset and set a new one. Give each person who should not have Administrator rights their own computer account, or lock the computer when you leave it.
+This removes the PIN; set a new one in Settings. Anyone who can use the computer's account can run this command, and while the PIN is removed they can sign in as the Administrator and even set a PIN of their own. So JARVIS keeps a **PIN history** that nothing in the app can clear: every reset, every new or changed PIN, wrong tries, Administrators added, and each time a child was allowed to ask Claude, kept for 12 months. It shows in three places:
+
+* **On the PIN prompt**, to anyone: when the PIN was set, and when it was last reset. If it says the PIN in use was set after a reset and that was not you, someone else set it.
+* **At every Administrator sign-in** for 30 days after a reset.
+* **Settings, PIN history** (Administrators only).
+
+**If your PIN is suddenly "not right":** read the PIN prompt. If it shows a reset you did not make, someone has reset the PIN and set their own. Close JARVIS; run the reset command above; open JARVIS, sign in as the Administrator and set a new PIN; then open **Settings, PIN history** and look for anything you did not do - a reset, a new PIN, an Administrator added, or a child allowed to ask Claude - and undo it in Settings.
+
+To stop it happening at all, give each person who should not have Administrator rights their own computer account, lock the computer when you leave it, and do not leave these instructions beside it.
 
 **If the household has no Administrator** (only possible in a household set up with an early version), the same program adds one: use `--add-administrator "Name"` in place of `--reset-admin-pin`. It refuses if there is already an Administrator.
 

@@ -16,6 +16,15 @@ Administrator sign-in, which is told how many there were and when the last one
 was (`take_notices`). Setting the PIN and resetting it from the command line
 (`jarvis/tools/reset_admin_pin.py`) are recorded the same way.
 
+Those sign-in notices are handed over once. Because a reset removes the PIN,
+anyone who can use the computer's account - perhaps a child - could reset it,
+sign in as the Administrator, clear the notices and set a PIN of their own. So
+every PIN event is also written to the PIN history (`pin_history.py`), which
+the app cannot clear (ESR-0063 WP2, EBG-0195); a reset is shown again at every
+Administrator sign-in for 30 days; and `status` - shown on the PIN prompt to
+anyone, including a parent who has been locked out - says when the PIN was last
+set and last reset.
+
 What a PIN is not: it stops someone switching up inside the app. It is not a
 defence against a person who can open the computer's files (EIP-ESR0061-006
 Section 7).
@@ -32,6 +41,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from jarvis.identity import pin_history
 from jarvis.identity.store import ProfileStore
 from jarvis.shared.errors import ClientFacingPermissionError, ClientFacingValueError
 
@@ -116,12 +126,20 @@ def _wrong_pin_refusal(locked_for_seconds: int) -> ClientFacingPermissionError:
 class PinStatus:
     is_set: bool
     locked_for_seconds: int
+    # Shown on the PIN prompt to anyone (EIP-ESR0063-002 P2): times only, never
+    # the PIN, a hash or a name.
+    last_set_at: str | None = None
+    last_reset_at: str | None = None
+    set_after_reset: bool = False
 
     def to_payload(self) -> dict[str, Any]:
         return {
             "set": self.is_set,
             "locked": self.locked_for_seconds > 0,
             "lockedForSeconds": self.locked_for_seconds,
+            "lastSetAt": self.last_set_at,
+            "lastResetAt": self.last_reset_at,
+            "setAfterReset": self.set_after_reset,
         }
 
 
@@ -132,6 +150,12 @@ class AdminPin:
         self._store = store
         self._clock = clock or (lambda: datetime.now(UTC))
 
+    @property
+    def clock(self) -> Callable[[], datetime]:
+        """The clock PIN events are timed by; the PIN history shares it."""
+
+        return self._clock
+
     def _locked_for(self, locked_until: str | None, now: datetime) -> int:
         until = _parse(locked_until)
         if until is None or until <= now:
@@ -141,17 +165,32 @@ class AdminPin:
 
     def status(self) -> PinStatus:
         with self._store.transaction() as connection:
-            row = connection.execute("SELECT locked_until FROM admin_pin WHERE id = 1").fetchone()
+            row = connection.execute("SELECT locked_until, set_at FROM admin_pin WHERE id = 1").fetchone()
+            reset_at = pin_history.latest_reset_at(connection)
+            after_reset = pin_history.current_set_after_reset(connection)
         if row is None:
-            return PinStatus(is_set=False, locked_for_seconds=0)
-        return PinStatus(is_set=True, locked_for_seconds=self._locked_for(row[0], self._clock()))
+            return PinStatus(is_set=False, locked_for_seconds=0, last_reset_at=reset_at)
+        return PinStatus(
+            is_set=True,
+            locked_for_seconds=self._locked_for(row[0], self._clock()),
+            last_set_at=row[1],
+            last_reset_at=reset_at,
+            set_after_reset=after_reset,
+        )
 
     def is_set(self) -> bool:
         return self.status().is_set
 
-    def set_first(self, pin: object, set_by_name: str) -> None:
+    def set_first(self, pin: object, set_by_name: str, set_by_profile_id: str | None = None) -> None:
         """Set the household's first PIN. Refused if one is already set (it is
-        then changed with `change`, which needs the current PIN)."""
+        then changed with `change`, which needs the current PIN). Recorded in
+        the PIN history, marked if it follows a reset.
+
+        The one-time "PIN set" notice holds the setter's profile id (its name
+        is looked up when shown, so erasure leaves no name), or - for a PIN set
+        after a reset - nothing at all: after a reset anyone could have been
+        signed in as the Administrator, so such a set is never credited to a
+        profile (implementation review M1, M2)."""
 
         validated = validate_pin_shape(pin)
         salt = secrets.token_bytes(SALT_BYTES)
@@ -168,9 +207,17 @@ class AdminPin:
                 """,
                 (salt, digest, SCRYPT_N, SCRYPT_R, SCRYPT_P, _iso(now)),
             )
+            after_reset = pin_history.latest_is_reset(connection)
             connection.execute(
                 "INSERT INTO pin_notices (kind, at, detail) VALUES (?, ?, ?)",
-                (NOTICE_SET, _iso(now), set_by_name),
+                (NOTICE_SET, _iso(now), None if after_reset else (set_by_profile_id or set_by_name)),
+            )
+            pin_history.insert(
+                connection,
+                pin_history.KIND_SET,
+                _iso(now),
+                profile_id=set_by_profile_id,
+                after_reset=after_reset,
             )
 
     def verify(self, pin: object) -> None:
@@ -215,34 +262,51 @@ class AdminPin:
         # Raised after the transaction commits, so the count is kept.
         raise _wrong_pin_refusal(lock)
 
-    def change(self, current_pin: object, new_pin: object) -> None:
-        """Replace the PIN. The current PIN is checked (and counted) first."""
+    def change(self, current_pin: object, new_pin: object, changed_by_profile_id: str | None = None) -> None:
+        """Replace the PIN. The current PIN is checked (and counted) first; only
+        a change that happens is recorded in the PIN history."""
 
         validated = validate_pin_shape(new_pin)
         self.verify(current_pin)
         salt = secrets.token_bytes(SALT_BYTES)
         digest = _hash(validated, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P)
+        now = _iso(self._clock())
         with self._store.write_transaction() as connection:
-            connection.execute(
+            changed = connection.execute(
                 """
                 UPDATE admin_pin
                 SET salt = ?, pin_hash = ?, scrypt_n = ?, scrypt_r = ?, scrypt_p = ?, set_at = ?
                 WHERE id = 1
                 """,
-                (salt, digest, SCRYPT_N, SCRYPT_R, SCRYPT_P, _iso(self._clock())),
-            )
+                (salt, digest, SCRYPT_N, SCRYPT_R, SCRYPT_P, now),
+            ).rowcount
+            if changed:
+                pin_history.insert(connection, pin_history.KIND_CHANGED, now, profile_id=changed_by_profile_id)
 
     def reset(self) -> bool:
         """Remove the PIN (the command-line reset, P5) and leave a notice for
         the next Administrator sign-in. Returns whether a PIN was removed."""
 
+        now = _iso(self._clock())
         with self._store.write_transaction() as connection:
+            # Wrong tries not yet reported live in the row about to go: keep
+            # them, for the notices and the history (review, Antigravity L2).
+            wrong = connection.execute("SELECT wrong_since_signin, last_wrong_at FROM admin_pin WHERE id = 1").fetchone()
             removed = connection.execute("DELETE FROM admin_pin WHERE id = 1").rowcount > 0
             if removed:
+                if wrong is not None and wrong[0] > 0:
+                    connection.execute(
+                        "INSERT INTO pin_notices (kind, at, detail) VALUES (?, ?, ?)",
+                        (NOTICE_WRONG_TRIES, wrong[1] or now, str(wrong[0])),
+                    )
+                    pin_history.insert(
+                        connection, pin_history.KIND_WRONG_TRIES, wrong[1] or now, count=int(wrong[0])
+                    )
                 connection.execute(
                     "INSERT INTO pin_notices (kind, at, detail) VALUES (?, ?, NULL)",
-                    (NOTICE_RESET, _iso(self._clock())),
+                    (NOTICE_RESET, now),
                 )
+                pin_history.insert(connection, pin_history.KIND_RESET, now)
                 # Every child's consent to ask Claude ends with the PIN, so a new
                 # PIN never revives an old consent unasked (WP6c review, Low L1).
                 connection.execute(
@@ -252,21 +316,52 @@ class AdminPin:
         return removed
 
     def take_notices(self) -> list[dict[str, Any]]:
-        """What the Administrator signing in must be told, oldest first, then
-        forgotten: the PIN was set (and from which profile), the PIN was reset,
-        and how many wrong tries there were since the last such sign-in."""
+        """What the Administrator signing in must be told, oldest first: the PIN
+        was set (and from which profile), the PIN was reset, and how many wrong
+        tries there were since the last such sign-in. These are then forgotten -
+        except a reset, which is told again at every Administrator sign-in for
+        30 days (EIP-ESR0063-002 P3), from the PIN history, so a sign-in by
+        whoever reset it cannot clear it. Wrong tries handed over here are
+        written to the PIN history."""
 
+        now = self._clock()
         with self._store.write_transaction() as connection:
             rows = connection.execute("SELECT kind, at, detail FROM pin_notices ORDER BY id").fetchall()
             connection.execute("DELETE FROM pin_notices")
             wrong = connection.execute("SELECT wrong_since_signin, last_wrong_at FROM admin_pin WHERE id = 1").fetchone()
             connection.execute("UPDATE admin_pin SET wrong_since_signin = 0, last_wrong_at = NULL WHERE id = 1")
+            if wrong is not None and wrong[0] > 0:
+                pin_history.insert(
+                    connection, pin_history.KIND_WRONG_TRIES, wrong[1] or _iso(now), count=int(wrong[0])
+                )
+            reset_at = pin_history.latest_reset_at(connection)
+            set_after_reset = pin_history.current_set_after_reset(connection)
+            pin_row = connection.execute("SELECT set_at FROM admin_pin WHERE id = 1").fetchone()
         notices: list[dict[str, Any]] = []
         for kind, at, detail in rows:
+            if kind == NOTICE_RESET:
+                continue  # told once below, from the history (no duplicate)
             notice: dict[str, Any] = {"kind": kind, "at": at}
             if kind == NOTICE_SET:
-                notice["byProfile"] = detail
+                if detail is None:
+                    notice["afterReset"] = True  # never credited to a profile (M1)
+                else:
+                    notice["byProfile"] = detail  # a profile id; the service names it
+            elif kind == NOTICE_WRONG_TRIES:
+                notice["count"] = int(detail) if detail and detail.isdigit() else None
             notices.append(notice)
         if wrong is not None and wrong[0] > 0:
             notices.append({"kind": NOTICE_WRONG_TRIES, "count": wrong[0], "at": wrong[1]})
+        recent = _parse(reset_at)
+        if recent is not None and now - recent <= timedelta(days=pin_history.RESET_VISIBLE_DAYS):
+            # The reset notice already says when a PIN was set after it.
+            notices = [notice for notice in notices if not notice.get("afterReset")]
+            notices.append(
+                {
+                    "kind": NOTICE_RESET,
+                    "at": reset_at,
+                    "pinSetAt": pin_row[0] if pin_row is not None else None,
+                    "setAfterReset": set_after_reset,
+                }
+            )
         return notices

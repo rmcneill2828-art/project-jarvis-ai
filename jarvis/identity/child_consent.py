@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from jarvis.identity import pin_history
 from jarvis.identity.store import ProfileStore
 
 SCOPE = "question_and_recent_conversation"
@@ -54,16 +55,27 @@ class ChildConsentStore:
 
     def record(self, profile_id: str, consented_by: str) -> ConsentRecord:
         """A new consent, not yet acknowledged. Recording again while one is
-        current keeps the current one (and its acknowledgement)."""
+        current keeps the current one (and its acknowledgement). A new consent
+        is written to the PIN history in the same transaction (ESR-0063 WP2,
+        D-4): after a reset, a child signed in as the Administrator could
+        otherwise allow themselves Claude unseen."""
 
         with self._store.write_transaction() as connection:
             existing = connection.execute(
                 "SELECT 1 FROM child_consents WHERE profile_id = ? AND revoked_at IS NULL", (profile_id,)
             ).fetchone()
             if existing is None:
+                now = self._clock().isoformat()
                 connection.execute(
                     "INSERT INTO child_consents (profile_id, consented_by, scope, recorded_at) VALUES (?, ?, ?, ?)",
-                    (profile_id, consented_by, SCOPE, self._clock().isoformat()),
+                    (profile_id, consented_by, SCOPE, now),
+                )
+                pin_history.insert(
+                    connection,
+                    pin_history.KIND_CHILD_CONSENT_GRANTED,
+                    now,
+                    profile_id=consented_by,
+                    subject_profile_id=profile_id,
                 )
         record = self.current(profile_id)
         assert record is not None

@@ -21,7 +21,7 @@ def test_a_new_memory_store_is_created_at_the_latest_version(tmp_path):
 def test_a_new_profile_store_is_created_at_the_latest_version(tmp_path):
     ProfileStore(tmp_path / "p.db")
 
-    assert schema_version(tmp_path / "p.db") == len(PROFILE_MIGRATIONS) == 6
+    assert schema_version(tmp_path / "p.db") == len(PROFILE_MIGRATIONS) == 7
 
 
 def test_an_existing_profile_database_gains_the_cloud_memory_flag_switched_off(tmp_path):
@@ -43,8 +43,9 @@ def test_an_existing_profile_database_gains_the_cloud_memory_flag_switched_off(t
     # tables, with no PIN set, so an upgraded household is not locked out;
     # migration 5 (WP6c) adds the consent table, empty, so no child is allowed
     # to ask Claude by an upgrade; migration 6 (WP6d) adds the disclosure
-    # table, empty, so an upgraded child still sees the explanation.
-    assert schema_version(path) == 6
+    # table, empty, so an upgraded child still sees the explanation; migration
+    # 7 (ESR-0063 WP2) adds the PIN history, empty.
+    assert schema_version(path) == 7
     with sqlite3.connect(path) as check:
         assert check.execute("SELECT COUNT(*) FROM admin_pin").fetchone()[0] == 0
         assert check.execute("SELECT COUNT(*) FROM child_consents").fetchone()[0] == 0

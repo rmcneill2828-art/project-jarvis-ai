@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 
-import { PinSection } from "./AdminPin.jsx";
+import { PinHistorySection, PinSection } from "./AdminPin.jsx";
 import { ChildrenAndSafety } from "./ChildrenSafety.jsx";
 
 import {
@@ -668,6 +668,7 @@ export function SettingsView({
   return (
     <div className="settings-view">
       {canChangeHouseholdSettings(role) && <PinSection onStatusChanged={() => setPinVersion((value) => value + 1)} />}
+      {canChangeHouseholdSettings(role) && <PinHistorySection refreshKey={pinVersion} />}
       {canChangeHouseholdSettings(role) && <AddProfileSection pinVersion={pinVersion} onProfileAdded={onProfileAdded} />}
       {canChangeClaudeKey(role) && <ClaudeKeySection />}
       {canChangeHouseholdSettings(role) && <ChildrenAndSafety profiles={profiles} />}

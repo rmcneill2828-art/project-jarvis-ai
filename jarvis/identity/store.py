@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import contextlib
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -118,6 +118,26 @@ PROFILE_MIGRATIONS: tuple[tuple[str, ...], ...] = (
             acknowledged_at TEXT NOT NULL
         )
         """,
+    ),
+    # Migration 7 (ESR-0063 WP2, EIP-ESR0063-002 P1, EBG-0195): the PIN
+    # history the app cannot clear - PIN set, changed or reset, wrong tries,
+    # an Administrator added, a child allowed to ask Claude. Profile ids only,
+    # never a name (replaced with the marker "erased" when that profile is
+    # erased; NULL means no profile, a command-line reset); pruned at a fixed
+    # 365 days. Never the PIN or any text.
+    (
+        """
+        CREATE TABLE IF NOT EXISTS pin_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL,
+            at TEXT NOT NULL,
+            profile_id TEXT,
+            subject_profile_id TEXT,
+            after_reset INTEGER NOT NULL DEFAULT 0,
+            count INTEGER
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS pin_history_at ON pin_history (at)",
     ),
 )
 
@@ -224,10 +244,18 @@ class ProfileStore:
         finally:
             connection.close()
 
-    def create(self, record: ProfileRecord) -> ProfileRecord:
-        """Create a new profile."""
+    def create(
+        self,
+        record: ProfileRecord,
+        also: Callable[[sqlite3.Connection], None] | None = None,
+    ) -> ProfileRecord:
+        """Create a new profile. `also`, if given, runs on the same connection,
+        inside the same transaction (the PIN history line for a new
+        Administrator, ESR-0063 WP2)."""
 
         with self._transaction() as connection:
+            if also is not None:
+                also(connection)
             connection.execute(
                 """
                 INSERT INTO profiles (id, display_name, role, created_at, share_memory_with_cloud)

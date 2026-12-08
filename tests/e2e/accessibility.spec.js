@@ -87,6 +87,8 @@ async function installMock(page, profile, { others = [], consent = null, disclos
             get_settings: { auditRetentionDays: 90, allowedRetentionDays: [30, 90, 365], lastPrune: null },
             // No PIN yet, so Settings shows the warning and the form to set one (WP6a).
             pin_status: { set: false, locked: false, lockedForSeconds: 0 },
+            // The PIN history (ESR-0063 WP2): nothing yet.
+            pin_history: { entries: [], recentResetAt: null },
             // Claude for a Child (WP6c): allowed by a grown-up, not yet acknowledged.
             consent_status: consent || { profileId: "c", recorded: false, acknowledged: false, allowed: false },
             // The Child's first-use explanation and the safety summary (WP6d).
@@ -181,6 +183,7 @@ test("axe: the first-run steps have no serious or critical violation", async ({ 
         }
         if (cmd === "select_profile") return Promise.resolve({ ...state.profile, pinNotices: [] });
         if (cmd === "pin_status") return Promise.resolve({ set: Boolean(state.pinSet), locked: false, lockedForSeconds: 0 });
+        if (cmd === "pin_history") return Promise.resolve({ entries: [], recentResetAt: null });
         if (cmd === "set_pin") {
           state.pinSet = true;
           return Promise.resolve({ set: true, locked: false, lockedForSeconds: 0 });

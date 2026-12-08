@@ -709,6 +709,30 @@
   color: var(--red);
 }
 
+/* The PIN prompt's facts and the PIN history (ESR-0063 WP2, EBG-0195). */
+.pin-facts {
+  margin-top: 0.75rem;
+  font-size: 0.9em;
+}
+
+.pin-history-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.pin-history-list li {
+  margin-bottom: 0.35rem;
+}
+
+.pin-history-key {
+  font-weight: 600;
+}
+
+.pin-history-alert {
+  color: var(--red);
+  font-weight: 600;
+}
+
 .escalation-actions {
   display: flex;
   justify-content: flex-end;

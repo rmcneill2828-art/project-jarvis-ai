@@ -28,6 +28,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from jarvis.identity import pin_history
 from jarvis.identity.store import ProfileRecord, ProfileStore, utc_now
 from jarvis.tools.reset_admin_pin import identity_db_path
 
@@ -59,6 +60,13 @@ def add_administrator(db_path: Path, display_name: str) -> ProfileRecord:
         connection.execute(
             "INSERT INTO profiles (id, display_name, role, created_at, share_memory_with_cloud) VALUES (?, ?, ?, ?, 0)",
             (record.id, record.display_name, record.role, record.created_at.isoformat()),
+        )
+        # Recorded in the PIN history like any new Administrator (ESR-0063 WP2).
+        pin_history.insert(
+            connection,
+            pin_history.KIND_ADMINISTRATOR_ADDED,
+            pin_history.iso(record.created_at),
+            subject_profile_id=record.id,
         )
     return record
 

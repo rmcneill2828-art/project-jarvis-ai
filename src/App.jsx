@@ -1219,7 +1219,17 @@ export function App() {
     invoke("profile_switch_requirements", { profileId })
       .then((needs) => {
         if (needs.pinRequired && target) {
-          setPinPrompt({ target, lockedForSeconds: needs.lockedForSeconds ?? 0 });
+          // When the PIN was last set and reset, shown on the prompt to anyone
+          // (ESR-0063 WP2, EIP-ESR0063-002 P2).
+          setPinPrompt({
+            target,
+            lockedForSeconds: needs.lockedForSeconds ?? 0,
+            facts: {
+              lastSetAt: needs.lastSetAt ?? null,
+              lastResetAt: needs.lastResetAt ?? null,
+              setAfterReset: Boolean(needs.setAfterReset),
+            },
+          });
           return null;
         }
         return invoke("select_profile", { profileId }).then(applySelected);
@@ -1560,6 +1570,7 @@ export function App() {
         <PinDialog
           target={pinPrompt.target}
           lockedForSeconds={pinPrompt.lockedForSeconds}
+          facts={pinPrompt.facts}
           returnFocusRef={profileSummaryRef}
           onSignedIn={(selected) => {
             setPinPrompt(null);

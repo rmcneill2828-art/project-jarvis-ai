@@ -2,7 +2,7 @@
 
 > *"You cannot govern what you cannot identify."*
 
-**Version:** 3.849
+**Version:** 3.850
 
 
 ---
@@ -119,11 +119,11 @@ Repository integrity shall be verified during Repository Hygiene activities and 
 | ADR-0021 | Architecture Decision Record | Guardian Orb Rendering Engine | 1.4 | Approved-implemented | Programme Sponsor & Chief Engineering Advisor | ESR-0028 | `aiems/governance/decisions/` |
 | ADR-0022 | Architecture Decision Record | Sponsor Approval Service | 1.1 | Approved | Programme Sponsor & Chief Engineering Advisor | ESR-0029 | `aiems/governance/decisions/` |
 | ADR-0023 | Architecture Decision Record | Version 1.0 Provider Strategy | 1.1 | Approved | Programme Sponsor & Chief Engineering Advisor | ESR-0061 | `aiems/governance/decisions/` |
-| REG-0001 | Register | Controlled Artefact Register | 3.849 | In Review | Programme Sponsor | CHR-0001 | `aiems/governance/registers/` |
+| REG-0001 | Register | Controlled Artefact Register | 3.850 | In Review | Programme Sponsor | CHR-0001 | `aiems/governance/registers/` |
 | REG-0002 | Register | Architectural Decision Register | 2.15 | Draft | Programme Sponsor | CHR-0001 | `aiems/governance/registers/` |
 | REG-0003 | Register | Risk Register | 2.2 | Draft | Programme Sponsor | CHR-0001 | `aiems/governance/registers/` |
 | REG-0004 | Register | Action Register | 2.4 | Draft | Programme Sponsor | CHR-0001 | `aiems/governance/registers/` |
-| EBR-0001 | Register | Engineering Backlog Register | 1.246 | Draft | Programme Sponsor | CHR-0001 | `aiems/governance/registers/` |
+| EBR-0001 | Register | Engineering Backlog Register | 1.247 | Draft | Programme Sponsor | CHR-0001 | `aiems/governance/registers/` |
 | STD-0001 | Standard | Controlled Artefact Standard | 1.3 | Approved | Programme Sponsor | CHR-0002 | `aiems/standards/` |
 | STD-0002 | Standard | Engineering Documentation Standard | 1.2 | Approved | Programme Sponsor | CHR-0002 | `aiems/standards/` |
 | STD-0003 | Standard | Software / Python Engineering Standard | 1.1 | Approved | Programme Sponsor | CHR-0002 | `aiems/standards/` |
@@ -256,7 +256,7 @@ Repository integrity shall be verified during Repository Hygiene activities and 
 | GDE-0001 | Guide | Project Knowledge Map | 1.4 | Approved | Programme Sponsor | ESR-0014 | `aiems/guides/` |
 | RBA-0001 | Repository Baseline Assessment | ESR-0004 Repository Baseline Assessment | 1.0 | Complete - Pending Programme Sponsor Acceptance | Programme Sponsor | CHR-0001 | `aiems/governance/reviews/` |
 | RPCA-0001 | Repository Product Capability Assessment | Repository Product Capability Assessment | 1.0 | Implementation Complete | Programme Sponsor | ESR-0007 | `aiems/governance/reviews/` |
-| PST-0001 | Programme Status | Programme Status | 3.52 | Approved | Programme Sponsor | CHR-0001 | `aiems/governance/status/` |
+| PST-0001 | Programme Status | Programme Status | 3.53 | Approved | Programme Sponsor | CHR-0001 | `aiems/governance/status/` |
 | PEM-001 | Evaluation Matrix | AI Provider Evaluation Matrix | 1.1 | Approved | Programme Sponsor & Chief Engineering Advisor | ESR-0014 | `aiems/evaluations/` |
 | ESR-0001 | Engineering Session Report | Engineering Session Report | 1.1 | Completed | Programme Sponsor | CHR-0001 | `aiems/governance/sessions/` |
 | ESR-0002 | Engineering Session Report | Engineering Session Report | 1.0 | Closed | Programme Sponsor | CHR-0001 | `aiems/governance/sessions/` |
@@ -345,7 +345,7 @@ Repository integrity shall be verified during Repository Hygiene activities and 
 | EIP-ESR0060-002 | Engineering Implementation Package | Backend Process-Tree Termination | 1.0 | Approved - implemented | Programme Sponsor & Chief Engineering Advisor | EBR-0001 | `aiems/governance/reviews/` |
 | ESR-0061 | Engineering Session Report | Engineering Session Report | 1.0 | Closed | Programme Sponsor & Chief Engineering Advisor | CHR-0001 | `aiems/governance/sessions/` |
 | ESR-0062 | Engineering Session Report | Engineering Session Report | 1.0 | Closed | Programme Sponsor & Chief Engineering Advisor | CHR-0001 | `aiems/governance/sessions/` |
-| ESR-0063 | Engineering Session Report | Engineering Session Report | 0.2 | Open | Programme Sponsor & Chief Engineering Advisor | CHR-0001 | `aiems/governance/sessions/` |
+| ESR-0063 | Engineering Session Report | Engineering Session Report | 0.3 | Open | Programme Sponsor & Chief Engineering Advisor | CHR-0001 | `aiems/governance/sessions/` |
 | EIP-ESR0061-001 | Engineering Implementation Package | Release Gate, Governance and Streamlining | 0.9 | Complete - WP1a (1978070), WP1b (23e95bd), WP1c (7f1fa93) and WP1c-fix (77d50e4) committed, CI green, post-commit reviews recorded | Programme Sponsor & Chief Engineering Advisor | EBR-0001 | `aiems/governance/reviews/` |
 | EIP-ESR0061-002 | Engineering Implementation Package | Platform Hardening and macOS | 0.13 | Complete - WP2a (b14c6a0), WP2a-fix (65c4100), WP2b (dd946a2) and WP2c (d67e3ef) committed, CI green, post-commit reviews Pass; the real-Mac checks are carried to the next session (ESR-0061 Section 6A) | Programme Sponsor & Chief Engineering Advisor | EBR-0001 | `aiems/governance/reviews/` |
 | EIP-ESR0061-003 | Engineering Implementation Package | Provider Strategy: Ollama First and Claude Escalation | 0.11 | Draft - design approved (S1-S6, 8 October 2026); WP3a (6cdbedb), WP3b (c7d2c93) and WP3c (78afcb7) committed and post-commit reviewed (Pass); live Claude checks run on 8 October 2026 (refusal, overload and the Console limit not yet exercised); Mac measurements pending Mac visit 1 | Programme Sponsor & Chief Engineering Advisor | EBR-0001 | `aiems/governance/reviews/` |
@@ -358,6 +358,7 @@ Repository integrity shall be verified during Repository Hygiene activities and 
 | EIP-ESR0062-004 | Engineering Implementation Package | Mac Visit 1: Plan and Checklist | 0.7 | Design approved; P1 committed (`dccc40c`), the `v0.2.0` release published (P2), the PC baseline run (P3); D-1 amended to install `v0.2.1` (C15, C16 added); **the visit not done at ESR-0062 closure** (8 December 2026): carried in ESR-0062 Section 6A with every check, measurement and R item | Programme Sponsor & Chief Engineering Advisor | EBR-0001 | `aiems/governance/reviews/` |
 | EIP-ESR0062-005 | Engineering Implementation Package | User Guide, Parents' Guide and the Public "Children and Privacy" Page | 1.0 | Design approved; built; implementation review Copilot Conditional Pass (addressed), Antigravity Pass; committed `db0f9ef`, post-commit Pass (both); `v0.2.1` released; the page published (21 November 2026) | Programme Sponsor & Chief Engineering Advisor | EBR-0001 | `aiems/governance/reviews/` |
 | EIP-ESR0063-001 | Engineering Implementation Package | Restore the Second Reviewer | 0.4 | Design approved (D-1 `gemini-4-carbon-high`); built; implementation reviews Pass (Copilot; Antigravity live on `gemini-4-carbon-high`); approved through the Sponsor Approval Service (2026-12-08T09:47:22Z on `fa7c9cd`), deviation 1 included | Programme Sponsor & Chief Engineering Advisor | EBR-0001 | `aiems/governance/reviews/` |
+| EIP-ESR0063-002 | Engineering Implementation Package | A PIN Reset the Next Sign-in Cannot Hide (EBG-0195) | 0.5 | Design approved (D-1 to D-4 as recommended); built; implementation review Copilot Conditional Pass, fixed, re-check Pass; approved through the Sponsor Approval Service (2026-12-08T11:08:28Z on `6ef08c9`), deviations 1 to 6 included; Antigravity to review after commit (Programme Sponsor decision) | Programme Sponsor & Chief Engineering Advisor | EBR-0001 | `aiems/governance/reviews/` |
 | HST-0001 | Historical Session Record | ESR-0001 Chat History | 1.0 | Archived | Programme Sponsor & Chief Engineering Advisor | ESR-0001 | `aiems/History/` |
 | HST-0002 | Historical Session Record | ESR-0002 Chat History | 1.0 | Archived | Programme Sponsor & Chief Engineering Advisor | ESR-0002 | `aiems/History/` |
 | HST-0003 | Historical Session Record | ESR-0003 Chat History | 1.0 | Archived | Programme Sponsor & Chief Engineering Advisor | ESR-0003 | `aiems/History/` |
@@ -472,6 +473,7 @@ If a Controlled Artefact is not recorded within this Register, it shall not be r
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 3.850 | 8 December 2026 | Claude Engineering Implementer | ESR-0063 WP2: EIP-ESR0063-002 registered (0.5); ESR-0063 0.3; EBR-0001 1.247 (EBG-0195, EBG-0181 Completed); PST-0001 3.53. |
 | 3.849 | 8 December 2026 | Claude Engineering Implementer | ESR-0063 opened (0.2, Open); EIP-ESR0063-001 registered (0.4); RBL-0042 1.1 (wording correction); PST-0001 3.52; EBR-0001 1.246 (EBG-0196). |
 | 3.848 | 8 December 2026 | Claude Engineering Implementer | ESR-0062 formally closed (1.0, Closed); RBL-0042 registered and accepted, superseding RBL-0041; PST-0001 3.51. |
 | 3.847 | 8 December 2026 | Claude Engineering Implementer | ESR-0062 closure records (session-wide review WP6): ESR-0062 0.6; EBR-0001 1.245 (EBG-0168, EBG-0171, EBG-0172, EBG-0178 Completed; EBG-0195 registered); EIP-ESR0062-001 0.5, EIP-ESR0061-006 0.12 and EIP-ESR0062-004 0.7 (sentence-set records corrected; the Mac visit carried). This register's own version line had not moved since 3.846 although later commits changed rows (session-wide review Low); it moves again here. |

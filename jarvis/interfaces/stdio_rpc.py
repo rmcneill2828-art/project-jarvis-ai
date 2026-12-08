@@ -832,6 +832,8 @@ class StdioRpcServer:
         # Safety events are kept for the same days as the activity log (WP6b, M5).
         if self._runtime.retention is not None:
             self._runtime.retention.add_pruner(self._identity_service.safety_events.prune_older_than)
+            # The PIN history keeps a fixed 365 days, never the setting (ESR-0063 WP2, P5).
+            self._runtime.retention.add_fixed_pruner(self._identity_service.pin_history.prune)
         setup = self._runtime.ollama_setup
         if setup is not None:
             setup.pulls.set_notifier(self._emit_notification)
@@ -886,6 +888,7 @@ class StdioRpcServer:
             "pin.set": self._pin_set,
             "pin.change": self._pin_change,
             "pin.takeNotices": self._pin_take_notices,
+            "pin.history": self._pin_history,
             "consent.status": self._consent_status,
             "consent.record": self._consent_record,
             "consent.revoke": self._consent_revoke,
@@ -1331,6 +1334,8 @@ class StdioRpcServer:
         self._identity_service.child_consents.delete_for_profile(profile_id)
         # And its acknowledgement of the first-use explanation (WP6d, D1).
         self._identity_service.child_disclosures.delete_for_profile(profile_id)
+        # Its lines in the PIN history stay, without its id (ESR-0063 WP2, P6).
+        self._identity_service.pin_history.forget_profile(profile_id, target.display_name)
         # An open offer to ask Claude holds the person's question in memory.
         self._escalation_offers.discard_profile(profile_id)
         self._identity_service.delete_profile(profile_id)
@@ -1863,6 +1868,14 @@ class StdioRpcServer:
         active = self._identity_service.active_profile()
         _require_role(active, ADMINISTRATOR_ROLES, "Only an Administrator can read the PIN notices.")
         return {"pinNotices": self._identity_service.signin_notices(active)}
+
+    def _pin_history(self, params: dict[str, Any]) -> dict[str, Any]:
+        """The PIN history (ESR-0063 WP2, EIP-ESR0063-002 P4): Administrator
+        only. Never the PIN or any text; names looked up now, never stored."""
+
+        active = self._identity_service.active_profile()
+        _require_role(active, ADMINISTRATOR_ROLES, "Only an Administrator can see the PIN history.")
+        return self._identity_service.pin_history_entries()
 
     def _pin_set(self, params: dict[str, Any]) -> dict[str, Any]:
         """The household's first PIN; an Administrator signed in, none set yet."""

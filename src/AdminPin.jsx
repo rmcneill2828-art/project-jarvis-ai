@@ -57,7 +57,7 @@ function useCountdown(seconds) {
 // Asked when switching to a profile the elevation rule guards. A modal dialog
 // like the Claude one (WP4d): focus moves in, Tab stays inside, Escape cancels,
 // and focus returns to what opened it.
-export function PinDialog({ target, lockedForSeconds = 0, returnFocusRef, onSignedIn, onCancel }) {
+export function PinDialog({ target, lockedForSeconds = 0, facts = null, returnFocusRef, onSignedIn, onCancel }) {
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -143,6 +143,7 @@ export function PinDialog({ target, lockedForSeconds = 0, returnFocusRef, onSign
           }}
         >
           <PinInput id="pin-dialog-input" label="PIN" value={pin} onChange={setPin} disabled={busy} inputRef={inputRef} />
+          <PinFacts facts={facts} />
           {locked && (
             <p className="conversation-error" role="alert" data-testid="pin-locked">
               Too many wrong tries. Try again in {left} seconds.
@@ -173,12 +174,48 @@ function when(at) {
   return Number.isNaN(date.getTime()) ? "an unknown time" : date.toLocaleString();
 }
 
+export const RESET_HELP = "see the user guide, Section 4";
+
+// Whether `at` is within the last `days` days: a reset is shown in red on the
+// prompt for 30 days, then plainly (WP2 review L1).
+function recentWithin(at, days) {
+  const moment = new Date(at).getTime();
+  return !Number.isNaN(moment) && Date.now() - moment <= days * 24 * 60 * 60 * 1000;
+}
+
+// On the PIN prompt, for anyone (ESR-0063 WP2, EIP-ESR0063-002 P2): when the
+// PIN was last set and last reset. A parent whose PIN is suddenly "not right"
+// cannot reach Settings; this is where they learn that someone may have reset
+// it and set their own. Times only: never the PIN or a name.
+export function PinFacts({ facts }) {
+  if (!facts || (!facts.lastSetAt && !facts.lastResetAt)) return null;
+  return (
+    <div className="pin-facts" data-testid="pin-facts">
+      {facts.lastSetAt && <p>PIN set on {when(facts.lastSetAt)}.</p>}
+      {facts.lastResetAt && (
+        <p className={facts.setAfterReset && recentWithin(facts.lastResetAt, 30) ? "escalation-warning" : undefined}>
+          The PIN was reset from the command line on {when(facts.lastResetAt)}.
+          {facts.setAfterReset &&
+            ` The PIN in use now was set after that reset. If you did not set it, someone who can use this computer may have reset it and set their own: ${RESET_HELP}.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function noticeText(notice) {
   switch (notice.kind) {
     case "pinSet":
-      return `An Administrator PIN was set on ${when(notice.at)} from the ${notice.byProfile ?? "unknown"} profile.`;
+      // A PIN set after a reset is never credited to a profile (WP2 review M1).
+      return notice.afterReset || !notice.byProfile
+        ? `An Administrator PIN was set on ${when(notice.at)}, after a reset. If that was not you, look at the PIN history in Settings and ${RESET_HELP}.`
+        : `An Administrator PIN was set on ${when(notice.at)} from the ${notice.byProfile} profile.`;
     case "pinReset":
-      return `The Administrator PIN was reset from the command line on ${when(notice.at)}. Set a new PIN under Settings.`;
+      // Told at every Administrator sign-in for 30 days (P3), so a sign-in by
+      // whoever reset it cannot be the only one to see it.
+      return notice.pinSetAt
+        ? `The Administrator PIN was reset from the command line on ${when(notice.at)}. A PIN has been set since, most recently set or changed on ${when(notice.pinSetAt)}. If you did not do both, look at the PIN history in Settings and ${RESET_HELP}. This is shown at every Administrator sign-in for 30 days after a reset.`
+        : `The Administrator PIN was reset from the command line on ${when(notice.at)}. Set a new PIN under Settings. This is shown at every Administrator sign-in for 30 days after a reset.`;
     case "wrongTries":
       return `${notice.count} wrong PIN ${notice.count === 1 ? "try" : "tries"} since an Administrator last signed in, the last at ${when(notice.at)}.`;
     default:
@@ -186,15 +223,16 @@ export function noticeText(notice) {
   }
 }
 
-// Shown once to the Administrator who has just signed in (P1, P3, P5): the
-// backend hands these over once and then forgets them.
+// Shown to the Administrator who has just signed in (P1, P3, P5). The backend
+// hands most of these over once; a reset is told again for 30 days
+// (ESR-0063 WP2, P3).
 export function PinNotices({ notices, onDismiss }) {
   if (!notices || notices.length === 0) return null;
   const lines = notices.map(noticeText).filter(Boolean);
   if (lines.length === 0) return null;
   return (
     <section className="settings-card pin-notices" aria-labelledby="pin-notices-heading" role="region">
-      <h2 id="pin-notices-heading">Since an Administrator last signed in</h2>
+      <h2 id="pin-notices-heading">About the Administrator PIN</h2>
       <ul>
         {lines.map((line) => (
           <li key={line}>{line}</li>
@@ -307,8 +345,104 @@ export function PinExplanation() {
       Switching to an Administrator profile needs the PIN, and so does leaving a Child or Guest profile for an Adult
       one. Only an Administrator can add profiles, once a PIN is set. It is a lock inside JARVIS, not on the
       computer: someone who can open this computer&rsquo;s files can still reach JARVIS&rsquo;s data. If it is
-      forgotten, it can be reset from the command line on this computer, and the next Administrator to sign in is told.
+      forgotten, it can be reset from the command line on this computer. A reset is kept in the PIN history, which
+      nothing in JARVIS can clear, and shown on the PIN prompt to anyone.
     </p>
+  );
+}
+
+function historyLine(entry) {
+  const span =
+    entry.occurrences > 1 ? `between ${when(entry.firstAt)} and ${when(entry.at)}` : `on ${when(entry.at)}`;
+  const by = entry.byProfile ? ` from the ${entry.byProfile} profile` : "";
+  switch (entry.kind) {
+    case "pinSet":
+      // A set after a reset is not credited to a name: after a reset, anyone
+      // could have been signed in as the Administrator (review M4).
+      return entry.afterReset
+        ? `PIN set after a reset, on ${when(entry.at)}. Whoever could use this computer could have done this.`
+        : `PIN set ${span}${by}.`;
+    case "pinChanged":
+      return entry.occurrences > 1 ? `PIN changed ${entry.occurrences} times ${span}.` : `PIN changed ${span}${by}.`;
+    case "pinReset":
+      return `PIN reset from the command line on ${when(entry.at)}.`;
+    case "wrongTries":
+      return `${entry.count} wrong PIN ${entry.count === 1 ? "try" : "tries"} ${span}.`;
+    case "administratorAdded":
+      return entry.byProfile
+        ? `${entry.forProfile ?? "A profile"} made an Administrator by ${entry.byProfile}, on ${when(entry.at)}.`
+        : `${entry.forProfile ?? "A profile"} made an Administrator on ${when(entry.at)}.`;
+    case "childConsentGranted":
+      return `${entry.byProfile ?? "An Administrator"} allowed ${entry.forProfile ?? "a child"} to ask Claude, on ${when(entry.at)}.`;
+    default:
+      return null;
+  }
+}
+
+const HIGHLIGHTED = new Set(["pinReset", "pinSet", "administratorAdded", "childConsentGranted"]);
+
+// Settings (Administrator only): the PIN history (ESR-0063 WP2, EIP-ESR0063-002
+// P4). Nothing in JARVIS can clear it; it keeps 12 months. Resets, sets,
+// Administrators added and Claude consents are always listed one by one;
+// repeated wrong tries and changes are grouped so they cannot bury a reset.
+export function PinHistorySection({ refreshKey = 0 }) {
+  const [history, setHistory] = useState(null);
+  const [problem, setProblem] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    invoke("pin_history")
+      .then((result) => {
+        if (!cancelled) {
+          setHistory(result);
+          setProblem(null);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) setProblem(readable(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  const entries = history?.entries ?? [];
+  return (
+    <section className="settings-card pin-history" aria-labelledby="pin-history-heading">
+      <h2 id="pin-history-heading">PIN history</h2>
+      <p>
+        What has happened to the Administrator PIN in the last 12 months, newest first. Nothing in JARVIS can clear
+        this. If you see a reset or a new PIN you did not make, someone who can use this computer did it:{" "}
+        {RESET_HELP}.
+      </p>
+      {problem && (
+        <p className="conversation-error" role="alert">
+          The PIN history could not be read: {problem}
+        </p>
+      )}
+      {history?.recentResetAt && (
+        <p className="escalation-warning" role="alert" data-testid="pin-recent-reset">
+          The PIN was reset from the command line on {when(history.recentResetAt)}.
+        </p>
+      )}
+      {history && entries.length === 0 && <p>Nothing yet.</p>}
+      {entries.length > 0 && (
+        <ul className="pin-history-list">
+          {entries.map((entry, index) => {
+            const line = historyLine(entry);
+            if (!line) return null;
+            return (
+              <li
+                key={`${entry.kind}-${entry.at}-${index}`}
+                className={entry.kind === "pinReset" || entry.afterReset ? "pin-history-alert" : HIGHLIGHTED.has(entry.kind) ? "pin-history-key" : undefined}
+              >
+                {line}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

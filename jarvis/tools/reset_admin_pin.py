@@ -5,13 +5,15 @@
 There is no reset inside the app: that would be a way round the PIN for the
 very person it exists to stop. This is run on the computer by someone who can
 already open its files. It removes the PIN, says so on the console, and
-leaves a notice in the identity database that the next Administrator sign-in shows ("the PIN
-was reset on (date)"), so a reset is never silent.
+records the reset in the PIN history, which the app cannot clear (ESR-0063
+WP2, EBG-0195): the PIN prompt shows when the PIN was last reset, to anyone,
+and every Administrator sign-in for 30 days is told.
 
 What it does not protect against, stated plainly: anyone who can run a command
 as the household's operating-system user can run this, including a child on a
-shared, unlocked account. The PIN is a control inside the app, not a defence
-against the operating-system account; the notice is how a reset is noticed.
+shared, unlocked account - who could then sign in as the Administrator and set
+a PIN of their own. The PIN is a control inside the app, not a defence against
+the operating-system account; the record is how a reset is noticed.
 """
 
 from __future__ import annotations
@@ -54,8 +56,9 @@ def main(argv: list[str] | None = None) -> int:
     if reset(db_path):
         logger.warning("The Administrator PIN was removed (%s).", db_path)
         print(
-            "The Administrator PIN has been removed. The next Administrator to sign in will be told it was reset.\n"
-            "Set a new PIN in JARVIS under Settings."
+            "The Administrator PIN has been removed. The reset is recorded in the PIN history, shown on the\n"
+            "PIN prompt and to every Administrator who signs in for the next 30 days.\n"
+            "Set a new PIN in JARVIS under Settings, then look at the PIN history for anything you did not do."
         )
     else:
         print("No Administrator PIN was set, so nothing was changed.")

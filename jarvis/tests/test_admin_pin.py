@@ -142,14 +142,22 @@ def test_five_wrong_tries_lock_the_pin_for_thirty_seconds_and_a_right_pin_is_the
 
     with pytest.raises(PermissionError, match=r"^Too many wrong tries\. Try again in 30 seconds"):
         service.pin.verify(PIN)
-    assert service.pin.status().to_payload() == {"set": True, "locked": True, "lockedForSeconds": 30}
+    assert {k: v for k, v in service.pin.status().to_payload().items() if k in ("set", "locked", "lockedForSeconds")} == {
+        "set": True,
+        "locked": True,
+        "lockedForSeconds": 30,
+    }
 
     clock.advance(29)
     with pytest.raises(PermissionError, match=r"^Too many wrong tries\. Try again in 1 seconds"):
         service.pin.verify(PIN)
     clock.advance(1)
     service.pin.verify(PIN)
-    assert service.pin.status().to_payload() == {"set": True, "locked": False, "lockedForSeconds": 0}
+    assert {k: v for k, v in service.pin.status().to_payload().items() if k in ("set", "locked", "lockedForSeconds")} == {
+        "set": True,
+        "locked": False,
+        "lockedForSeconds": 0,
+    }
 
 
 def test_tries_during_a_lock_out_are_not_checked_or_counted(db_path, clock):
@@ -468,7 +476,14 @@ def test_the_pin_methods_through_rpc_never_echo_the_pin(tmp_path, monkeypatch, c
     secret = "975318642"
     admin = rpc(server, "profile.create", displayName="Robert", role="Administrator")["id"]
     rpc(server, "profile.select", profileId=admin)
-    assert rpc(server, "pin.status") == {"set": False, "locked": False, "lockedForSeconds": 0}
+    assert rpc(server, "pin.status") == {
+        "set": False,
+        "locked": False,
+        "lockedForSeconds": 0,
+        "lastSetAt": None,
+        "lastResetAt": None,
+        "setAfterReset": False,
+    }
 
     replies = [
         _raw(server, "pin.set", pin="12ab"),
@@ -489,7 +504,14 @@ def test_the_pin_methods_through_rpc_never_echo_the_pin(tmp_path, monkeypatch, c
     assert replies[1]["result"]["set"] is True
     assert "already set" in replies[2]["error"]["message"]
     assert replies[3]["error"]["message"] == "PermissionError: That PIN is not right. Try again."
-    assert replies[5]["result"] == {"pinRequired": True, "set": True, "locked": False, "lockedForSeconds": 0}
+    requirements = replies[5]["result"]
+    assert {key: requirements[key] for key in ("pinRequired", "set", "locked", "lockedForSeconds")} == {
+        "pinRequired": True,
+        "set": True,
+        "locked": False,
+        "lockedForSeconds": 0,
+    }
+    assert requirements["lastResetAt"] is None and requirements["setAfterReset"] is False
     assert "PIN is needed" in replies[6]["error"]["message"]
     assert "must be a string" in replies[8]["error"]["message"]
     signed_in = replies[9]["result"]
@@ -531,7 +553,7 @@ def test_the_lock_out_survives_a_backend_restart_through_rpc(tmp_path, monkeypat
     assert rpc(restarted, "profile.active")["profile"]["id"] == child
 
 
-def test_an_administrator_signed_in_at_startup_gets_the_notices_once_and_no_one_else_does(tmp_path, monkeypatch):
+def test_an_administrator_signed_in_at_startup_gets_the_notices_and_no_one_else_does(tmp_path, monkeypatch):
     """WP6a review (Copilot Medium M1): an Administrator whose app starts already
     signed in never switches in, so `pin.takeNotices` hands the notices over."""
 
@@ -549,7 +571,11 @@ def test_an_administrator_signed_in_at_startup_gets_the_notices_once_and_no_one_
     assert rpc(restarted, "profile.active")["profile"]["id"] == admin
     taken = rpc(restarted, "pin.takeNotices")["pinNotices"]
     assert [notice["kind"] for notice in taken] == ["pinReset"]
-    assert rpc(restarted, "pin.takeNotices")["pinNotices"] == []
+    # The other notices are handed over once; a reset is told again at every
+    # Administrator sign-in for 30 days (ESR-0063 WP2, EIP-ESR0063-002 P3).
+    again = rpc(restarted, "pin.takeNotices")["pinNotices"]
+    assert [notice["kind"] for notice in again] == ["pinReset"]
+    assert again[0]["at"] == taken[0]["at"]
 
 # --- A new start never inherits an Adult or Administrator session (ESR-0061 WP7, review finding F6) -------------------
 

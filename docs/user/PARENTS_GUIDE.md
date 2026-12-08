@@ -1,6 +1,6 @@
 # JARVIS Parents' Guide
 
-**Version 1.1, 8 December 2026, for JARVIS Guardian Shell 0.2.1.**
+**Version 1.2, 8 December 2026, for JARVIS Guardian Shell 0.2.1 and later.** The PIN history described in Section 7 arrives in the release after 0.2.1.
 
 For the Administrator of a household where a child uses JARVIS. The [user guide](USER_GUIDE.md) covers setting up; the [data map](DATA_MAP.md) lists everything JARVIS keeps; [Children and privacy](CHILDREN_AND_PRIVACY.md) is the public summary.
 
@@ -74,7 +74,17 @@ Claude is an AI service on the internet, run by Anthropic in the United States. 
 
 ## 7. A forgotten PIN
 
-Reset it from the command line on the computer; the [user guide](USER_GUIDE.md), Section 4, gives the command for Windows and macOS. The next person to sign in as an Administrator is told the PIN was reset, and when. Anyone who can use the computer's account can run the command, including a child on a shared, unlocked account - and with the PIN removed, they could sign in as the Administrator and see that notice before you do. So the notice alone will not always tell you: if JARVIS stops asking for your PIN, assume it was reset and set a new one. A reset also withdraws any consent you gave for a child to use Claude, so finding that consent gone is another sign. The safest arrangement is for your child to have their own computer account, and to lock the computer when you leave it.
+Reset it from the command line on the computer; the [user guide](USER_GUIDE.md), Section 4, gives the command for Windows and macOS.
+
+Anyone who can use the computer's account can run that command, including a child on a shared, unlocked account. With the PIN removed they could sign in as the Administrator, and even set a PIN of their own, so that yours is suddenly "not right". JARVIS cannot stop that, but it keeps a **PIN history** that nothing in the app can clear, for 12 months, and shows it where you will see it:
+
+* **The PIN prompt** shows anyone when the PIN was set and when it was last reset. If it says the PIN in use was set after a reset you did not make, someone else set it.
+* **Every Administrator sign-in** for 30 days after a reset says so.
+* **Settings, PIN history** lists every reset, new or changed PIN, wrong tries, Administrators added, and each time a child was allowed to ask Claude.
+
+**If your PIN is suddenly "not right"**, or JARVIS stops asking for it: read the PIN prompt; run the reset from the user guide; sign in as the Administrator and set a new PIN; then look through Settings, PIN history for anything you did not do, and undo it. A reset also withdraws any consent you gave for a child to use Claude, so finding that consent gone is another sign.
+
+The way to prevent it, rather than notice it, is for your child to have their own computer account, to lock the computer when you leave it, and not to leave the reset instructions beside it.
 
 ## 8. Deleting a child's data
 

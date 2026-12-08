@@ -577,7 +577,15 @@ async function mockTauriIpc(
             calls: [],
           });
           const lockedFor = () => Math.max(0, Math.ceil((pinState.lockedUntil - Date.now()) / 1000));
-          const pinStatus = () => ({ set: pinState.set, locked: lockedFor() > 0, lockedForSeconds: lockedFor() });
+          const pinStatus = () => ({
+            set: pinState.set,
+            locked: lockedFor() > 0,
+            lockedForSeconds: lockedFor(),
+            // When the PIN was last set and reset (ESR-0063 WP2, P2).
+            lastSetAt: pinMock.lastSetAt ?? null,
+            lastResetAt: pinMock.lastResetAt ?? null,
+            setAfterReset: Boolean(pinMock.setAfterReset),
+          });
           const lockedRoles = ["Child", "Guest"];
           const needsPin = (from, to) => {
             if (from && from.id === to.id) return false;
@@ -607,6 +615,13 @@ async function mockTauriIpc(
               return Promise.reject(new Error("PermissionError: Only an Administrator can read the PIN notices."));
             }
             return Promise.resolve({ pinNotices: pinState.notices.splice(0) });
+          }
+          if (cmd === "pin_history") {
+            // The PIN history (ESR-0063 WP2, P4): Administrator only.
+            if (!state.active || state.active.role !== "Administrator") {
+              return Promise.reject(new Error("PermissionError: Only an Administrator can see the PIN history."));
+            }
+            return Promise.resolve({ entries: pinMock.history || [], recentResetAt: pinMock.recentResetAt ?? null });
           }
           if (cmd === "set_pin") {
             pinState.calls.push("set");
@@ -3238,12 +3253,105 @@ test("an Administrator signing in is shown the PIN notices once", async ({ page 
   await pinDialog(page).getByLabel("PIN").fill(PIN);
   await pinDialog(page).getByRole("button", { name: "Switch" }).click();
 
-  const notices = page.getByRole("region", { name: "Since an Administrator last signed in" });
+  const notices = page.getByRole("region", { name: "About the Administrator PIN" });
   await expect(notices).toContainText("An Administrator PIN was set on");
   await expect(notices).toContainText("from the Robert profile");
   await expect(notices).toContainText("3 wrong PIN tries since an Administrator last signed in");
   await notices.getByRole("button", { name: "Dismiss" }).click();
   await expect(notices).toHaveCount(0);
+});
+
+// --- A PIN reset the next sign-in cannot hide (ESR-0063 WP2, EIP-ESR0063-002, EBG-0195) -------------------------
+
+test("the PIN prompt tells anyone when the PIN was reset and that the PIN now was set after it", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN, SAM],
+    activeProfile: SAM,
+    pinMock: {
+      set: true,
+      pin: "135792468",
+      lastSetAt: "2026-12-01T13:05:00+00:00",
+      lastResetAt: "2026-12-01T13:00:00+00:00",
+      setAfterReset: true,
+    },
+  });
+  await page.goto("/");
+  await switchTo(page, "Robert");
+  const facts = pinDialog(page).getByTestId("pin-facts");
+  await expect(facts).toContainText("PIN set on");
+  await expect(facts).toContainText("The PIN was reset from the command line on");
+  await expect(facts).toContainText("someone who can use this computer may have reset it and set their own");
+  await expect(facts).not.toContainText("135792468");
+});
+
+test("the PIN prompt shows no reset when there has been none", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN, SAM],
+    activeProfile: SAM,
+    pinMock: { set: true, pin: PIN, lastSetAt: "2026-11-07T10:00:00+00:00" },
+  });
+  await page.goto("/");
+  await switchTo(page, "Robert");
+  const facts = pinDialog(page).getByTestId("pin-facts");
+  await expect(facts).toContainText("PIN set on");
+  await expect(facts).not.toContainText("reset");
+});
+
+test("a reset notice after a new PIN was set says so and points to the PIN history", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN],
+    activeProfile: ADMIN,
+    pinMock: {
+      set: true,
+      pin: PIN,
+      notices: [
+        { kind: "pinReset", at: "2026-12-01T13:00:00+00:00", pinSetAt: "2026-12-01T13:05:00+00:00", setAfterReset: true },
+      ],
+    },
+  });
+  await page.goto("/");
+  const notices = page.getByRole("region", { name: "About the Administrator PIN" });
+  await expect(notices).toContainText("A PIN has been set since, most recently set or changed on");
+  await expect(notices).toContainText("look at the PIN history in Settings");
+  await expect(notices).toContainText("every Administrator sign-in for 30 days");
+});
+
+test("Settings: the PIN history lists resets and a set after a reset, with wrong tries grouped", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN, SAM],
+    activeProfile: ADMIN,
+    pinMock: {
+      set: true,
+      pin: PIN,
+      recentResetAt: "2026-12-01T13:00:00+00:00",
+      history: [
+        { kind: "pinSet", at: "2026-12-01T13:05:00+00:00", firstAt: "2026-12-01T13:05:00+00:00", occurrences: 1, count: null, afterReset: true, byProfile: "Robert", forProfile: null },
+        { kind: "pinReset", at: "2026-12-01T13:00:00+00:00", firstAt: "2026-12-01T13:00:00+00:00", occurrences: 1, count: null, afterReset: false, byProfile: null, forProfile: null },
+        { kind: "wrongTries", at: "2026-11-30T20:00:00+00:00", firstAt: "2026-11-20T20:00:00+00:00", occurrences: 7, count: 21, afterReset: false, byProfile: null, forProfile: null },
+        { kind: "childConsentGranted", at: "2026-11-10T09:00:00+00:00", firstAt: "2026-11-10T09:00:00+00:00", occurrences: 1, count: null, afterReset: false, byProfile: "Robert", forProfile: "Sam" },
+      ],
+    },
+  });
+  await page.goto("/");
+  await openView(page, "Settings");
+  const card = page.locator(".pin-history");
+  await expect(card.getByRole("heading", { name: "PIN history" })).toBeVisible();
+  await expect(card.getByTestId("pin-recent-reset")).toContainText("The PIN was reset from the command line on");
+  const items = card.locator("li");
+  await expect(items).toHaveCount(4);
+  await expect(items.nth(0)).toContainText("PIN set after a reset");
+  await expect(items.nth(0)).not.toContainText("Robert");
+  await expect(items.nth(1)).toContainText("PIN reset from the command line");
+  await expect(items.nth(2)).toContainText("21 wrong PIN tries between");
+  await expect(items.nth(3)).toContainText("Robert allowed Sam to ask Claude");
+});
+
+test("only an Administrator sees the PIN history", async ({ page }) => {
+  await mockTauriIpc(page, { profiles: [ALEX], activeProfile: ALEX });
+  await page.goto("/");
+  await openView(page, "Settings");
+  await expect(page.locator(".settings-view")).toBeVisible();
+  await expect(page.locator(".pin-history")).toHaveCount(0);
 });
 
 test("a fresh start with profiles but none signed in offers the profiles, and the Administrator needs the PIN", async ({ page }) => {
@@ -3315,7 +3423,7 @@ test("an Administrator already signed in when the app opens is shown the PIN not
     pinMock: { set: false, notices: [{ kind: "pinReset", at: "2026-11-07T10:00:00+00:00" }] },
   });
   await page.goto("/");
-  const notices = page.getByRole("region", { name: "Since an Administrator last signed in" });
+  const notices = page.getByRole("region", { name: "About the Administrator PIN" });
   await expect(notices).toContainText("The Administrator PIN was reset from the command line on");
   expect(await page.evaluate(() => window.__pinState.notices.length)).toBe(0);
 });
@@ -3328,7 +3436,7 @@ test("a Child signed in when the app opens is never shown the PIN notices", asyn
   });
   await page.goto("/");
   await expect(page.locator(".profile-summary")).toContainText("Sam");
-  await expect(page.getByRole("region", { name: "Since an Administrator last signed in" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "About the Administrator PIN" })).toHaveCount(0);
   expect(await page.evaluate(() => window.__pinState.notices.length)).toBe(1);
 });
 // --- Adding a profile (WP6a, Programme Sponsor decision 7 November 2026) ------------------------------------------
