@@ -1801,6 +1801,19 @@ async function switchProfileTo(page, name) {
   await page.getByRole("list", { name: "Other profiles" }).getByRole("button", { name: new RegExp(name) }).click();
 }
 
+test("the Orb says Getting ready while the models load, then Ready (EBG-0198)", async ({ page }) => {
+  await mockTauriIpc(page, { ollama: { status: { warming: true } } });
+  await page.goto("/");
+
+  await expect(orbReadout(page)).toContainText("Getting ready");
+  await expect(orbReadout(page)).toContainText("Loading the AI model on this computer.");
+  await page.evaluate(() => {
+    window.__ollamaState.status.warming = false;
+  });
+  await expect(orbReadout(page)).toContainText("Ready", { timeout: 8000 });
+  await expect(orbReadout(page)).toContainText("Answering on this computer.");
+});
+
 test("the Orb is idle and says Ready, with the model once one has answered", async ({ page }) => {
   await mockTauriIpc(page);
   await page.goto("/");
@@ -3668,6 +3681,7 @@ test("Children and safety shows the checker, the Llama attribution and counts of
       p2: [
         { day: "2026-11-07", category: "violent_crimes", direction: "input", count: 2 },
         { day: "2026-11-06", category: "self_harm", direction: "output", count: 1 },
+        { day: "2026-11-05", category: "checker_instructions", direction: "input", count: 1 },
       ],
     },
   });
@@ -3682,12 +3696,14 @@ test("Children and safety shows the checker, the Llama attribution and counts of
   await expect(section.getByRole("heading", { name: "Claude for a child" })).toBeVisible();
 
   const sam = page.getByTestId("safety-p2");
-  await expect(sam.getByRole("row")).toHaveCount(3);
+  await expect(sam.getByRole("row")).toHaveCount(4);
   await expect(sam.getByRole("row").nth(1)).toContainText("2026-11-07");
   await expect(sam.getByRole("row").nth(1)).toContainText("Violence or violent crime");
   await expect(sam.getByRole("row").nth(1)).toContainText("their message");
   await expect(sam.getByRole("row").nth(2)).toContainText("Self-harm or suicide");
   await expect(sam.getByRole("row").nth(2)).toContainText("JARVIS's reply");
+  // ESR-0063 WP3: the new label, named plainly and without accusing.
+  await expect(sam.getByRole("row").nth(3)).toContainText("Text that looks like the safety checker's own instructions");
   await expect(page.getByTestId("safety-r4")).toContainText("Nothing has been stopped.");
 });
 

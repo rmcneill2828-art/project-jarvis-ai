@@ -205,10 +205,12 @@ def test_a_childs_export_holds_its_household_safety_records_but_no_words(tmp_pat
     portable = json.loads(Path(reply["jsonPath"]).read_text(encoding="utf-8"))
     safety = portable["householdSafety"]
     assert [(event["category"], event["direction"]) for event in safety["safetyEvents"]] == [("violent_crimes", "input")]
+    # The plain name beside the stored label (ESR-0063 WP3, deviation 5).
+    assert safety["safetyEvents"][0]["categoryName"] == "Violence or violent crime"
     assert len(safety["claudeConsents"]) == 1
     consent = safety["claudeConsents"][0]
     assert consent["recordedBy"] == "Robert" and consent["acknowledgedAt"] and consent["revokedAt"]
     assert safety["explanationAcknowledgedAt"] is not None
     markdown = Path(reply["markdownPath"]).read_text(encoding="utf-8")
-    assert "## Household safety" in markdown and "violent crimes" in markdown
+    assert "## Household safety" in markdown and "Violence or violent crime" in markdown  # the plain name (ESR-0063 WP3)
     assert "secret" not in markdown and "secret" not in json.dumps(portable)

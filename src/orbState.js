@@ -30,9 +30,17 @@ export function isConnecting({ platformState, platformError }) {
 
 // The words for each state. The state is always written as text, so colour and
 // motion are never the only signal.
-export function orbReadout(state, { recording, connecting, model }) {
+export function orbReadout(state, { recording, connecting, model, warming = false }) {
   if (connecting && state === "idle") {
     return { label: "Connecting", detail: "Connecting to JARVIS on this computer." };
+  }
+  // The models are being loaded (ESR-0063 WP3 D-5, EBG-0198): say so, rather
+  // than show Ready and then fail the first question.
+  if (warming && state === "idle") {
+    return {
+      label: "Getting ready",
+      detail: "Loading the AI model on this computer. The first answer may take a minute.",
+    };
   }
   switch (state) {
     case "listening":

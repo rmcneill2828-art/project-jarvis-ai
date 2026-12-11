@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import time
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
@@ -21,9 +22,11 @@ from jarvis.interfaces.conversation import (
 )
 from jarvis.interfaces.escalation import NOT_AVAILABLE_RESPONSE, MeteredCloudConversationProvider
 from jarvis.interfaces.moderation import (
+    GUEST_SAFETY_LAYER,
     INPUT,
     MODERATED_ROLES,
     OUTPUT,
+    TURN_MODERATION_SECONDS,
     UNCHECKED,
     ModerationService,
     ModerationVerdict,
@@ -259,6 +262,11 @@ class GuardianRuntime:
 
         if role == "Child":
             return f"{self._config.persona}\n\n{child_safety_layer(name)}"
+        # A Guest, or nobody signed in once the household has a profile (the
+        # RPC layer passes "Guest" for both), gets the neutral Guest layer
+        # (ESR-0063 WP3 H4); never at first run, where the role is None.
+        if role == "Guest":
+            return f"{self._config.persona}\n\n{GUEST_SAFETY_LAYER}"
         return self._config.persona
 
     def converse(
@@ -296,10 +304,16 @@ class GuardianRuntime:
             return ConversationResponse(message=NOT_RUNNING_RESPONSE, provider="guardian-boundary")
 
         moderated = role in MODERATED_ROLES
+        # One turn's moderation, input and reply together, has a fixed budget
+        # (ESR-0063 WP3 H1); the model's own answering time does not count.
+        budget_started = time.monotonic()
         if moderated:
-            verdict = self._moderate(lambda service: service.check_input(message))
+            verdict = self._moderate(
+                lambda service: service.check_input(message, budget_started + TURN_MODERATION_SECONDS)
+            )
             if not verdict.allowed:
                 return self._blocked(verdict, INPUT, role)
+        input_seconds = time.monotonic() - budget_started
 
         # EBG-0132 (ESR-0059 WP13): only this profile's memories plus shared
         # household notes, and only this profile's own recent history.
@@ -321,7 +335,8 @@ class GuardianRuntime:
             )
         )
         if moderated and response.is_model_reply:
-            verdict = self._moderate(lambda service: service.check_output(message, response.message))
+            deadline = time.monotonic() + max(0.0, TURN_MODERATION_SECONDS - input_seconds)
+            verdict = self._moderate(lambda service: service.check_output(message, response.message, deadline))
             if not verdict.allowed:
                 return self._blocked(verdict, OUTPUT, role)
         # Only genuine model replies enter Cognitive Core history
@@ -414,10 +429,16 @@ class GuardianRuntime:
         # A Child's question to Claude (WP6c) is moderated like a local turn:
         # checked before it is sent, and the reply before it is shown (6.4, 6.6).
         moderated = role in MODERATED_ROLES
+        # One turn's moderation, input and reply together, has a fixed budget
+        # (ESR-0063 WP3 H1); the model's own answering time does not count.
+        budget_started = time.monotonic()
         if moderated:
-            verdict = self._moderate(lambda service: service.check_input(message))
+            verdict = self._moderate(
+                lambda service: service.check_input(message, budget_started + TURN_MODERATION_SECONDS)
+            )
             if not verdict.allowed:
                 return self._blocked(verdict, INPUT, role)
+        input_seconds = time.monotonic() - budget_started
 
         cognitive_core = self._cognitive_core_for(profile_id)
         history = cognitive_core.history()
@@ -444,7 +465,8 @@ class GuardianRuntime:
             )
         )
         if moderated and response.is_model_reply:
-            verdict = self._moderate(lambda service: service.check_output(message, response.message))
+            deadline = time.monotonic() + max(0.0, TURN_MODERATION_SECONDS - input_seconds)
+            verdict = self._moderate(lambda service: service.check_output(message, response.message, deadline))
             if not verdict.allowed:
                 return self._blocked(verdict, OUTPUT, role)
         if response.is_model_reply:

@@ -164,7 +164,9 @@ def test_an_unsafe_claude_reply_to_a_child_is_replaced(tmp_path, monkeypatch, ne
     client, admin, child = _household(tmp_path, monkeypatch)
     _allow(client, admin, child)
     offer = client.result("guardian.escalation.offer", message="tell me something")
-    answers = iter(["safe", "unsafe\nS12"])
+    # The question is safe; every check of the reply (alone, then in context:
+    # ESR-0063 WP3 H3) says unsafe.
+    answers = iter(["safe", *["unsafe\nS12"] * 10])
     network.classifier = None
 
     def classify(request, timeout, original=network.urlopen):

@@ -2,7 +2,7 @@
 
 > *"A programme moves faster when its current state is clear, trusted and easy to reload."*
 
-**Version:** 3.54
+**Version:** 3.55
 
 ---
 
@@ -12,7 +12,7 @@
 |-------|-------|
 | Artefact ID | PST-0001 |
 | Title | Programme Status |
-| Version | 3.54 |
+| Version | 3.55 |
 | Status | Approved |
 | Owner | Programme Sponsor & Chief Engineering Advisor |
 | Approved By | Programme Sponsor |
@@ -371,7 +371,7 @@ Approved standards remain current. ESR-0007 methodology outcomes are working pra
 | Current Product Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] | v3.1 - content re-audited at ESR-0061 WP1b; the capabilities ESR-0061 WP3 to WP6 and ESR-0062 added are not yet re-audited into it (corrected at ESR-0062 closure from a stale v2.20 citation). Sibling [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v3.1, same. |
 | Current Roadmap | [[JRM-0001_PROJECT_ROADMAP|JRM-0001]] | v1.16 (corrected from a stale v1.13 citation found during this same ESR-0031 sweep) - the programme's forward-looking sequencing artefact, cross-referenced from PBK-0001's Backlog Progression Analysis. Its own Track A/B tables have been separately flagged (PST-0001 history, ESR-0028/ESR-0029/ESR-0030) as not reflecting several sessions' progress - not re-verified or corrected by this sweep, which addressed this row's version citation only. |
 | Current Review State | See Section 4A (Current Engineering Focus) | Restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently. |
-| Next Required Activity | ESR-0063 WP2b (the post-commit fix to WP2, before `0.2.2`): built and reviewed; the Programme Sponsor's approval. Then WP3 design v0.3 and approval; the WP4 plan and report revised; WP5's Antigravity design review. | [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] open. |
+| Next Required Activity | ESR-0063 WP3 (moderation hardening and keeping the models loaded): built and measured; implementation reviews, then the Programme Sponsor's approval. WP2 and WP2b committed (`b84bb63`, `2d4ac93`); Antigravity reviews WP2b before `0.2.2`. | [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] open. |
 | Next Work Package Candidate | Refreshed at ESR-0063 opening (8 December 2026). Decided by the Programme Sponsor: [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] WP1 (restore the second reviewer), then WP2 to WP5 in order; Mac visit 1 when the Mac is available. Still to place after ESR-0063: go-live WP9 clean-machine first run; the PCB-0001 re-audit; EBG-0182 and EBG-0183 (honesty); EBG-0180. Decisions for the Programme Sponsor: Claude for a Child (WP5 D-4 of ESR-0062); marking `v0.2.0` superseded. After go-live: EBG-0176 and EBG-0177 (cameras), EBG-0191 to EBG-0193. | ESR-0063 WP1 design approved; the rest candidates only. |
 | ESR-0032 Delivered Scope | See Section 4A (Current Engineering Focus) for full detail. | Restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently, avoiding the previous per-session-named-row pattern (`ESR-0026 Delivered Scope`) that had itself gone stale for five sessions. |
 | GIA-BOOT Proof of Concept | Complete | Accepted as Proof of Concept; further GIA implementation deferred - blocks Knowledge Graph Phases 3-4 (EBG-0055 note). |
@@ -745,6 +745,7 @@ PST-0001 should remain concise and must not duplicate detailed controlled artefa
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 3.55 | 11 December 2026 | Claude Engineering Implementer | Next Required Activity: WP2b committed; WP3 built (WP2b post-commit review Low). |
 | 3.54 | 8 December 2026 | Claude Engineering Implementer | Next Required Activity: WP2 committed (b84bb63), its post-commit fix WP2b for approval (Antigravity post-commit Info I2). |
 | 3.53 | 8 December 2026 | Claude Engineering Implementer | Next Required Activity: WP1 complete, WP2 built (WP1 post-commit review Low). |
 | 3.52 | 8 December 2026 | Claude Engineering Implementer | ESR-0063 opened (before-go-live safety): Current Mode, Phase, Engineering Objective, Section 4A and Next Work Package Candidate updated; ESR-0062 moved to Prior Session. |

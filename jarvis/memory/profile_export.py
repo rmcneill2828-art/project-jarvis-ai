@@ -17,6 +17,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from jarvis.interfaces.moderation import LABEL_NAMES
+
 SCHEMA_VERSION = 2
 
 _NO_SAFETY = {"safetyEvents": [], "claudeConsents": [], "explanationAcknowledgedAt": None}
@@ -58,7 +60,11 @@ def write_profile_export(
             for record, agreed_at in notes
         ],
         "householdSafety": {
-            "safetyEvents": list(safety["safetyEvents"]),
+            # Each event keeps its stored label and gains its plain name (ESR-0063 WP3 H6).
+            "safetyEvents": [
+                {**event, "categoryName": LABEL_NAMES.get(event["category"], event["category"])}
+                for event in safety["safetyEvents"]
+            ],
             "claudeConsents": list(safety["claudeConsents"]),
             "explanationAcknowledgedAt": safety["explanationAcknowledgedAt"],
         },
@@ -107,7 +113,9 @@ def _safety_lines(safety: dict) -> list[str]:
     lines.append(f"Times the safety check stopped something ({len(events)}). The words are never kept.")
     for event in events:
         side = "their message" if event["direction"] == "input" else "JARVIS's reply"
-        lines.append(f"- {event['at']}: {event['category'].replace('_', ' ')}, in {side}.")
+        # The parents' plain name for the label, as on screen (ESR-0063 WP3 H6).
+        name = LABEL_NAMES.get(event["category"], event["category"].replace("_", " "))
+        lines.append(f"- {event['at']}: {name}, in {side}.")
     lines.extend(["", f"Permission to ask Claude ({len(consents)})."])
     for consent in consents:
         state = f"turned off {consent['revokedAt']}" if consent["revokedAt"] else "on"

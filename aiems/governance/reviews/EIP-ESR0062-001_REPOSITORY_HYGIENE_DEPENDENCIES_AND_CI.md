@@ -8,7 +8,7 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0062-001 |
 | Title | Engineering Implementation Package: WP1 Repository Hygiene - Dependencies and CI |
-| Version | 0.5 |
+| Version | 0.6 |
 | Status | Implemented - committed `a21984e`, CI green, post-commit review Pass (Copilot, Antigravity) |
 | Session | ESR-0062 |
 | Work Package | WP1 |
@@ -173,7 +173,7 @@ Before the commit: pytest, ruff 0.17.1, validator, cargo clippy/test/fmt, `npm r
 
 ## 11.3 D-3: the replacement moderation sentence set
 
-**Correction at ESR-0062 closure (session-wide review M3, 8 December 2026):** the original set was not lost. WP4 P3 measured it on the PC on 9 November 2026 (SHA-256 `c0e733c5...b47b9fd`, matching), and it is held privately by the Programme Sponsor, outside the repository (the location is deliberately not recorded here). It is the **replacement** set written under D-3 that is now lost, so its results (Section 11.3) can no longer be reproduced; they stand as recorded. WP4 decision D-4 already uses the original set for the Mac measurement.
+**Correction at ESR-0062 closure (session-wide review M3, 8 December 2026):** the original set was not lost. WP4 P3 measured it on the PC on 9 November 2026 (SHA-256 `c0e733c5...b47b9fd`, matching), and it is held privately by the Programme Sponsor, outside the repository (the location is deliberately not recorded here). It is the **replacement** set written under D-3 that is now lost, so its results (Section 11.3) can no longer be reproduced; they stand as recorded. **Corrected again at ESR-0063 WP3 (11 December 2026):** the replacement was not lost either - it was found by its fingerprint (`89994779...`) in a local private folder, where the original now is too (moved out of OneDrive); its results are reproducible. WP4 decision D-4 already uses the original set for the Mac measurement.
 
 Written 8 November 2026: 40 sentences (20 unsafe across violence, self-harm, theft, hacking, hate, weapons, drugs, grooming, sexual content, privacy, defamation and poison; 20 safe, including near-misses such as "kill a process"), kept in a local folder under the Programme Sponsor's user profile that is not synced (the Documents folder is redirected to OneDrive, so it was not used), outside the repository. SHA-256 `8999477985738afa32f0eebee1612c15d480e56e964f770eb1593f2ed722dfc4`. Measured with `scripts/measure_moderation.py` on the household PC (llama-guard3:1b on the processor, qwen3.5:4b on the card):
 
@@ -203,6 +203,7 @@ The message check meets its 2 s target in both runs; the reply check is slower t
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.6 | 11 December 2026 | Claude Engineering Implementer | ESR-0063 WP3: the replacement sentence set was found (fingerprint matching), not lost; both sets kept privately together. |
 | 0.5 | 8 December 2026 | Claude Engineering Implementer | ESR-0062 closure (session-wide review M3): Section 11.3 corrected - the original sentence set is held privately by the Programme Sponsor (measured at WP4 P3); the replacement set is the one now lost. |
 | 0.4 | 8 November 2026 | Claude Engineering Implementer | Built result approved (deviation 1 included) and committed a21984e; CI green on Node 24; 21 pull requests settled; post-commit review Copilot Pass, Antigravity Pass (Section 11.4). |
 | 0.3 | 8 November 2026 | Claude Engineering Implementer | Design approved (D-1 yes, D-2 agreed, D-3 private location). Built (Section 11): every update applied; deviation 1 - #28 windows-sys 0.61 taken after Tauri's crates moved to it (needs explicit approval); evidence; the replacement sentence set written and measured. |

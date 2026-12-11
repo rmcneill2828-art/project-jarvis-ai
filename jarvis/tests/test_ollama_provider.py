@@ -49,6 +49,7 @@ def test_execute_returns_content_on_success():
         "prompt": "ping",
         "stream": False,
         "think": False,
+        "keep_alive": -1,
         "options": {"num_ctx": DEFAULT_NUM_CTX},
     }
     assert captured["url"] == f"{DEFAULT_ENDPOINT}/api/generate"
@@ -70,6 +71,7 @@ def test_execute_adds_system_field_when_persona_present():
         "prompt": "ping",
         "stream": False,
         "think": False,
+        "keep_alive": -1,
         "options": {"num_ctx": DEFAULT_NUM_CTX},
         "system": "You are Guardian.",
     }

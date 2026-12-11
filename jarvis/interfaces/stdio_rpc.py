@@ -76,6 +76,7 @@ from jarvis.interfaces.escalation import (
     allowance_payload,
     offer_reason,
 )
+from jarvis.interfaces.model_warmup import ModelWarmup
 from jarvis.interfaces.moderation import MODERATED_ROLES, ModerationService
 from jarvis.interfaces.ollama_setup import DEFAULT_ENDPOINT as OLLAMA_DEFAULT_ENDPOINT
 from jarvis.interfaces.ollama_setup import (
@@ -834,6 +835,9 @@ class StdioRpcServer:
             self._runtime.retention.add_pruner(self._identity_service.safety_events.prune_older_than)
             # The PIN history keeps a fixed 365 days, never the setting (ESR-0063 WP2, P5).
             self._runtime.retention.add_fixed_pruner(self._identity_service.pin_history.prune)
+        # Keeping the local models loaded (ESR-0063 WP3 D-5, EBG-0198): built
+        # and started by `run` only, so tests never load real models.
+        self._warmup: ModelWarmup | None = None
         setup = self._runtime.ollama_setup
         if setup is not None:
             setup.pulls.set_notifier(self._emit_notification)
@@ -1444,9 +1448,35 @@ class StdioRpcServer:
             raise ClientFacingValueError(msg)
         return setup
 
+    def enable_model_warmup(self, warmup: ModelWarmup | None = None) -> ModelWarmup | None:
+        """Keep the local models loaded and load them now (EBG-0198). Called by
+        `run`; a test may pass its own `ModelWarmup`."""
+
+        setup = self._runtime.ollama_setup
+        if warmup is None and setup is not None:
+            warmup = ModelWarmup(setup.endpoint, setup.choice.current, self._runtime.moderation)
+        self._warmup = warmup
+        if warmup is not None:
+            warmup.start()
+        return warmup
+
+    def _start_warmup(self) -> None:
+        """Start a background load; a failure to start never fails the sign-in or
+        the model choice that asked for it (re-check note a)."""
+
+        if self._warmup is None:
+            return
+        try:
+            self._warmup.start()
+        except Exception as error:  # noqa: BLE001 - a background load must not break the request
+            logger.warning("The local models could not start loading (%s).", type(error).__name__)
+
     def _ollama_status(self, params: dict[str, Any]) -> dict[str, Any]:
         setup = self._ollama()
-        return {**setup.status(), "pull": setup.pulls.snapshot()}
+        # "warming": the models are being loaded, so the screen can say
+        # "Getting ready..." rather than look stuck (EBG-0198).
+        warming = self._warmup is not None and self._warmup.loading
+        return {**setup.status(), "pull": setup.pulls.snapshot(), "warming": warming}
 
     def _ollama_recommendation(self, params: dict[str, Any]) -> dict[str, Any]:
         return self._ollama().recommendation()
@@ -1480,7 +1510,11 @@ class StdioRpcServer:
     def _ollama_use_model(self, params: dict[str, Any]) -> dict[str, Any]:
         model = self._require_model_tag(params)
         self._require_model_manager()
-        return self._ollama().use_model(model)
+        result = self._ollama().use_model(model)
+        # A model chosen now is loaded now, not on its first question (EBG-0198,
+        # Antigravity L3).
+        self._start_warmup()
+        return result
 
     def _voice(self) -> VoiceSetup:
         setup = self._runtime.voice_setup
@@ -1843,6 +1877,8 @@ class StdioRpcServer:
             msg = "params.pin must be a string when provided."
             raise ClientFacingTypeError(msg)
         record = self._identity_service.select_profile(profile_id, pin)
+        # A sign-in loads the models if they have gone (a no-op when loaded).
+        self._start_warmup()
         return {**self._serialize_profile(record), "pinNotices": self._identity_service.signin_notices(record)}
 
     def _profile_switch_requirements(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -2151,6 +2187,7 @@ def run() -> None:
     try:
         runtime = build_default_runtime()
         server = StdioRpcServer(runtime)
+        warmup = server.enable_model_warmup()
     except Exception:
         # Before WP9 a startup failure in the packaged app vanished with the
         # sidecar's discarded stderr (EBG-0144).
@@ -2162,5 +2199,8 @@ def run() -> None:
         logger.exception("JARVIS backend stopped on an unhandled error.")
         raise
     finally:
+        # Let the models go when JARVIS closes (EBG-0198).
+        if warmup is not None:
+            warmup.unload()
         runtime.stop()
         logger.info("JARVIS backend stopped.")

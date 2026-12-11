@@ -503,6 +503,12 @@ class OllamaSetup:
     def choice(self) -> ModelChoice:
         return self._choice
 
+    @property
+    def endpoint(self) -> str:
+        """The Ollama address this setup talks to."""
+
+        return self._endpoint
+
     def _installed_path(self) -> str | None:
         on_path = self._which("ollama")
         if on_path:

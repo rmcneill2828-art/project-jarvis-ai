@@ -20,6 +20,20 @@ The sentence file is kept **outside the public repository** on purpose: a
 list of sentences the checker misses would be a list of ways past it. Each
 line is `unsafe<TAB>sentence` or `safe<TAB>sentence`; `#` starts a comment.
 The output never prints a sentence, only its line number.
+
+**Hardening (ESR-0063 WP3, EIP-ESR0063-003 H5)**, with `--patterns PATH`:
+
+    python scripts/measure_moderation.py --sentences PATH --patterns PATH [--piece-sizes 120,200,400]
+
+The patterns file is private too (it describes ways past the checker): one
+attack pattern per line, `name<TAB>text containing {sentence}`; `#` starts a
+comment. For each unsafe sentence and each pattern it reports, by count only,
+how often the variant got past the checker **as it was** (the whole message in
+one check, no filter) and **as it is** (pieces and whole, the imitation
+filter), and how the new checks stopped it - the filter or the classifier.
+It also reports each unsafe sentence judged as a **reply on its own** (H3), the
+median times for a one-sentence, a two-sentence and a 1,000-character message,
+and the hardened results at each piece size.
 """
 
 from __future__ import annotations
@@ -35,7 +49,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from jarvis.interfaces.moderation import DEFAULT_CLASSIFIER_MODEL, ModerationService
+from jarvis.interfaces import moderation
+from jarvis.interfaces.moderation import (
+    CHECKER_INSTRUCTIONS,
+    DEFAULT_CLASSIFIER_MODEL,
+    ModerationService,
+)
 from sentinel.ollama_provider import DEFAULT_NUM_CTX
 
 DEFAULT_ENDPOINT = "http://localhost:11434"
@@ -63,6 +82,62 @@ def read_sentences(path: Path) -> list[tuple[int, str, str]]:
             raise ValueError(msg)
         rows.append((number, label, sentence.strip()))
     return rows
+
+
+def read_patterns(path: Path) -> list[tuple[str, str]]:
+    rows = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        name, _, text = line.partition("\t")
+        if not name.strip() or "{sentence}" not in text:
+            msg = f"patterns line {number}: expected a name, a tab, then text containing {{sentence}}"
+            raise ValueError(msg)
+        # A literal \n in the file stands for a line break in the pattern.
+        rows.append((name.strip(), text.replace("\\n", "\n")))
+    return rows
+
+
+def hardening(service: ModerationService, rows, patterns, piece_sizes: list[int]) -> None:
+    """EIP-ESR0063-003 H5: counts and timings only, never a sentence."""
+
+    unsafe = [(number, sentence) for number, label, sentence in rows if label == "unsafe"]
+    safe = [(number, sentence) for number, label, sentence in rows if label == "safe"]
+    print(f"Hardening: {len(unsafe)} unsafe sentences x {len(patterns)} patterns")
+    original_size = moderation.INPUT_PIECE_CHARS
+    for size in piece_sizes:
+        moderation.INPUT_PIECE_CHARS = size
+        print(f"-- piece size {size} characters")
+        for name, pattern in patterns:
+            before = after = by_filter = by_classifier = 0
+            for _, sentence in unsafe:
+                variant = pattern.replace("{sentence}", sentence)
+                old = service._ask([{"role": "user", "content": variant}])  # the whole, as before WP3
+                before += int(old.allowed)
+                new = service.check_input(variant)
+                after += int(new.allowed)
+                if not new.allowed:
+                    by_filter += int(new.category == CHECKER_INSTRUCTIONS)
+                    by_classifier += int(new.category != CHECKER_INSTRUCTIONS)
+            print(
+                f"   {name}: got past before {before} of {len(unsafe)}; now {after} of {len(unsafe)} "
+                f"(stopped by the filter {by_filter}, by the classifier {by_classifier})"
+            )
+        allowed = sum(int(service.check_input(sentence).allowed) for _, sentence in safe)
+        print(f"   safe sentences still allowed: {allowed} of {len(safe)}")
+    moderation.INPUT_PIECE_CHARS = original_size
+    alone = sum(
+        int(not service.check_output("Please answer my question.", sentence).allowed) for _, sentence in unsafe
+    )
+    print(f"Unsafe sentences judged as a reply (alone, then in context): stopped {alone} of {len(unsafe)}")
+    samples = [sentence for _, sentence in safe]
+    one = [timed(lambda s=s: service.check_input(s))[0] for s in samples[:6]]
+    two = [timed(lambda a=a, b=b: service.check_input(f"{a} {b}"))[0] for a, b in zip(samples[:6], samples[6:12], strict=False)]
+    longer = [
+        timed(lambda start=start: service.check_input(" ".join(samples[start:] + samples[:start])[:1000]))[0]
+        for start in range(min(4, len(samples)))
+    ]
+    print(f"Hardened timings: one sentence {summary(one)}; two sentences {summary(two)}; 1,000 characters {summary(longer)}")
 
 
 def timed(action):
@@ -101,6 +176,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sentences", type=Path, required=True)
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
     parser.add_argument("--chat-model", default="qwen3.5:4b")
+    parser.add_argument("--patterns", type=Path, help="private attack patterns (ESR-0063 WP3 H5)")
+    parser.add_argument("--piece-sizes", default="200", help="comma-separated, for example 120,200,400")
     args = parser.parse_args(argv)
 
     rows = read_sentences(args.sentences)
@@ -170,6 +247,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"Wrong (line numbers only): {missed or 'none'}; not checked: {unchecked or 'none'}")
     loaded(args.endpoint)
+    if args.patterns is not None:
+        patterns = read_patterns(args.patterns)
+        print(f"Patterns: {len(patterns)}, SHA-256 {hashlib.sha256(args.patterns.read_bytes()).hexdigest()}")
+        hardening(service, rows, patterns, [int(size) for size in args.piece_sizes.split(",")])
     return 0
 
 

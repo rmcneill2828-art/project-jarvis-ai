@@ -572,6 +572,8 @@ export function App() {
   // The local model's status, read here for the capability list (ESR-0061 WP4c).
   // The AI models view reads its own copy; this one only feeds the honest list.
   const [ollamaStatus, setOllamaStatus] = useState(null);
+  // Re-read every few seconds while the models load (EBG-0198).
+  const [ollamaWarmTick, setOllamaWarmTick] = useState(0);
   const [ollamaStatusError, setOllamaStatusError] = useState(null);
 
   // EIP-ESR0031-002 (Streaming Notifications MVP): the UXP's first live-push
@@ -702,11 +704,15 @@ export function App() {
   const pullFinishedAt = pullFinished?.at ?? null;
   useEffect(() => {
     let cancelled = false;
+    let warmTimer;
     invoke("ollama_status")
       .then((result) => {
         if (cancelled) return;
         setOllamaStatus(result);
         setOllamaStatusError(null);
+        if (result?.warming) {
+          warmTimer = setTimeout(() => setOllamaWarmTick((value) => value + 1), 3000);
+        }
       })
       .catch((error) => {
         if (cancelled) return;
@@ -715,8 +721,9 @@ export function App() {
       });
     return () => {
       cancelled = true;
+      clearTimeout(warmTimer);
     };
-  }, [activeProfile?.id, pullFinishedAt]);
+  }, [activeProfile?.id, pullFinishedAt, ollamaWarmTick]);
 
   // Switching profile clears the on-screen conversation, any open offer or
   // dialog, and anything in flight (WP4b, EIP item 6.2): the backend keeps each
@@ -1282,6 +1289,7 @@ export function App() {
     recording: isRecording,
     connecting: isConnecting({ platformState, platformError }),
     model: lastLocalModel,
+    warming: Boolean(ollamaStatus?.warming),
   });
 
   const platformIndicator = derivePlatformIndicator(platformState, platformError);

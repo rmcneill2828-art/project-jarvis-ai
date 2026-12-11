@@ -1,6 +1,6 @@
 # JARVIS Parents' Guide
 
-**Version 1.2, 8 December 2026, for JARVIS Guardian Shell 0.2.1 and later.** The PIN history described in Section 7 arrives in the release after 0.2.1.
+**Version 1.3, 8 December 2026, for JARVIS Guardian Shell 0.2.1 and later.** The PIN history (Section 7) and the checker's hardening (Section 4) arrive in the release after 0.2.1.
 
 For the Administrator of a household where a child uses JARVIS. The [user guide](USER_GUIDE.md) covers setting up; the [data map](DATA_MAP.md) lists everything JARVIS keeps; [Children and privacy](CHILDREN_AND_PRIVACY.md) is the public summary.
 
@@ -52,6 +52,7 @@ If the checker is missing, not running or too slow, JARVIS **does not answer** r
 
   These are small tests. They show the checker works most of the time, not that it catches everything a child might type.
 * **It judges harm, not age.** It is not built to judge whether something is suitable for a particular age. The child-friendly instructions (Section 3) are there for that, and an AI model does not always follow instructions.
+* **It can be fooled on purpose.** A study published in October 2026 showed that checkers like this one can be tricked by adding harmless text after a harmful request, or text copying the checker's own instructions. From the release after 0.2.1, JARVIS checks each part of a message as well as the whole, refuses a message or answer that copies the checker's own instructions (shown to you as "Text that looks like the safety checker's own instructions"), and checks every answer on its own as well as alongside the question. That closes the tricks published so far, not every trick there will be.
 * **It does not understand everything.** Unusual spelling, slang, other languages or a long conversation building up to something can get past it.
 * **It cannot see the screen or the room.** It checks text only.
 

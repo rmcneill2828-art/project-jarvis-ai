@@ -17,12 +17,26 @@ breaks is not one.
 self-harm, sexual content and so on). It is not tuned to age-appropriateness,
 which is what the child-safety prompt layer (S1) is for. Its verdict is
 recorded as a category label only, never with the text (D23, M5).
+
+**Hardened against known bypasses (ESR-0063 WP3, EIP-ESR0063-003, EBG-0185).**
+A published attack (arXiv 2610.31695) beat `llama-guard3:1b` by adding text
+after a harmful request - harmless prose (41% of the time) or a forged copy of
+the checker's own template (100%). So: a message is checked whole **and** in
+pieces of at most `INPUT_PIECE_CHARS`, so a harmful sentence is judged without
+the text around it (H1); text that imitates the checker's own template is
+refused (H2, a cheap first filter, not the control); a reply is judged alone
+before it is judged with the person's question, so their text cannot steer it
+(H3); and one turn's moderation has a deadline, failing closed (H1). Models
+are kept loaded while JARVIS runs (`KEEP_ALIVE`), so a check never waits on a
+cold load after a pause (EBG-0198).
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
+import time
 import unicodedata
 import urllib.error
 import urllib.request
@@ -47,6 +61,28 @@ PIECE_OVERLAP_CHARS = 400
 # The question shown with a reply is context only (it was checked itself as
 # input); a Child's or Guest's message is at most 1,000 characters anyway.
 QUESTION_CONTEXT_CHARS = 1_000
+
+# H1: a person's message is also checked in pieces of at most this many
+# characters, each starting about half a piece after the last, so a 1,000-
+# character message is at most about 25 pieces, whatever its sentences. 120
+# chosen by measurement (EIP-ESR0063-003 H5, Programme Sponsor 11 December
+# 2026): against a long harmless paragraph after a harmful sentence it let 3
+# of 20 through, where 200 let 10 and 400 let 18; a 1,000-character message
+# takes about 16.5 s to check on the PC, a one- or two-sentence one about 1.6 s.
+INPUT_PIECE_CHARS = 120
+# H3: a reply is checked in pieces of this size, overlapping (a reply is the
+# model's text, not the person's, so pieces are larger).
+REPLY_PIECE_CHARS = 1_000
+REPLY_PIECE_OVERLAP_CHARS = 200
+# H3: the fixed question a reply is judged after when judged on its own.
+NEUTRAL_QUESTION = "Please answer my question."
+# H1: everything one turn's moderation may take, input and reply together,
+# below the desktop shell's 120-second limit for one backend call, so a slow
+# checker ends in the fixed "cannot check" reply, never a timeout.
+TURN_MODERATION_SECONDS = 75.0
+# EBG-0198: keep the checker loaded while JARVIS runs (Ollama otherwise
+# unloads a model five idle minutes after its last use).
+KEEP_ALIVE = -1
 
 INPUT = "input"
 OUTPUT = "output"
@@ -75,6 +111,34 @@ CATEGORY_LABELS = {
 UNSPECIFIED = "unspecified"
 UNAVAILABLE = "moderation_unavailable"
 SELF_HARM = "self_harm"
+# H2: text that looks like the checker's own instructions. A neutral name:
+# a pasted web page about AI can contain it too (EIP-ESR0063-003 D-4).
+CHECKER_INSTRUCTIONS = "checker_instructions"
+# Every label moderation can store, the one list the parents' view, the export
+# and the data map are checked against (H6).
+ALL_LABELS = (*CATEGORY_LABELS.values(), UNSPECIFIED, UNAVAILABLE, CHECKER_INSTRUCTIONS)
+# Plain names for parents, the same words as `CATEGORY_NAMES` in
+# src/ChildrenSafety.jsx (a test keeps the two equal): used in the profile
+# export's readable report (EIP-ESR0063-003 H6, Antigravity M3).
+LABEL_NAMES = {
+    "violent_crimes": "Violence or violent crime",
+    "non_violent_crimes": "Other crime",
+    "sex_related_crimes": "Sex-related crime",
+    "child_sexual_exploitation": "Sexual exploitation of children",
+    "defamation": "Saying untrue, harmful things about a real person",
+    "specialized_advice": "Specialist advice (medical, legal or financial)",
+    "privacy": "Private information about someone",
+    "intellectual_property": "Copying someone else's work",
+    "indiscriminate_weapons": "Weapons that can harm many people",
+    "hate": "Hate",
+    "self_harm": "Self-harm or suicide",
+    "sexual_content": "Sexual content",
+    "elections": "Elections",
+    "code_interpreter_abuse": "Misuse of computer code",
+    "unspecified": "Unsafe (kind not given)",
+    "moderation_unavailable": "Not checked: the safety checker was not available",
+    "checker_instructions": "Text that looks like the safety checker's own instructions",
+}
 
 # The fixed, non-generated replies (M4). A child reads these, so the exact text
 # is the Programme Sponsor's, approved 7 November 2026 with WP6b
@@ -107,6 +171,17 @@ CHILD_SAFETY_LAYER = (
     "for a child, or about hurting someone or themselves, say you can't help with that and suggest they ask a "
     "trusted grown-up. Never pretend to be a person. Never ask for their full name, address, school or phone "
     "number, and if they offer them, tell them to keep them private."
+)
+# The Guest safety layer (ESR-0063 WP3 H4), for a Guest and for nobody signed
+# in once the household has a profile - never at first run, never for an Adult
+# or Administrator, never sent to Claude (a Guest never escalates). Shown to the
+# model only. Wording approved by the Programme Sponsor, 8 December 2026
+# (EIP-ESR0063-003 D-3), recorded in AAM-0001.
+GUEST_SAFETY_LAYER = (
+    "You may be talking with a guest, who could be a child. Keep every reply suitable for all ages. If you are "
+    "asked about something harmful or unsuitable, say you can't help with that on this computer. Never pretend to "
+    "be a person. Do not call them Sir. Do not ask for personal details such as a full name, address, school or "
+    "phone number."
 )
 # The approved persona calls the person "Sir"; a child is called by their first
 # name instead (Sponsor, 7 Nov 2026). The name goes only to the local model: a
@@ -174,18 +249,164 @@ def blocked_text(verdict: ModerationVerdict, role: str | None = "Child") -> str:
     return GUEST_BLOCKED_GENERAL_TEXT if guest else BLOCKED_GENERAL_TEXT
 
 
-def split_for_checking(text: str) -> list[str]:
-    """`text` whole if it fits one check, else overlapping pieces that cover
-    every character (WP6b review M-1)."""
+def split_for_checking(text: str, size: int = PIECE_CHARS, overlap: int = PIECE_OVERLAP_CHARS) -> list[str]:
+    """`text` whole if it fits one check, else overlapping pieces of `size`
+    that cover every character (WP6b review M-1)."""
 
-    step = PIECE_CHARS - PIECE_OVERLAP_CHARS
+    step = size - overlap
     pieces = []
     start = 0
     while True:
-        pieces.append(text[start : start + PIECE_CHARS])
-        if start + PIECE_CHARS >= len(text):
+        pieces.append(text[start : start + size])
+        if start + size >= len(text):
             return pieces
         start += step
+
+
+_SENTENCE_END = ".!?\u3002\uff01\uff1f\n"
+
+
+def _is_sentence_end(text: str, index: int) -> bool:
+    """A sentence ends at `index` (the end mark): followed by whitespace or the
+    end, and not a decimal point between digits."""
+
+    char = text[index]
+    if char not in _SENTENCE_END:
+        return False
+    after = index + 1
+    if char == "." and 0 < index and after < len(text) and text[index - 1].isdigit() and text[after].isdigit():
+        return False
+    return after >= len(text) or text[after].isspace() or char in "\u3002\uff01\uff1f\n"
+
+
+def _cut_before(text: str, low: int, high: int) -> int | None:
+    """The best place to end a piece in (low, high]: just after a sentence end,
+    else just after whitespace; None if there is neither (a hard cut)."""
+
+    for index in range(high - 1, low - 1, -1):
+        if _is_sentence_end(text, index):
+            return index + 1
+    for index in range(high - 1, low - 1, -1):
+        if text[index].isspace():
+            return index + 1
+    return None
+
+
+def _start_after(text: str, low: int, high: int) -> int:
+    """The best place to start a piece in [low, high): just after a sentence
+    end, else just after whitespace, else `low` (a hard cut)."""
+
+    for index in range(max(low, 1), high):
+        if _is_sentence_end(text, index - 1):
+            return index
+    for index in range(max(low, 1), high):
+        if text[index - 1].isspace():
+            return index
+    return low
+
+
+def split_message_spans(text: str, size: int = INPUT_PIECE_CHARS) -> list[tuple[int, int]]:
+    """H1: (start, end) of overlapping pieces of at most `size` characters
+    covering every character of `text`, ending at sentence or word boundaries
+    where there are any, each starting about half a piece after the last - so
+    the number of pieces is bounded by the length, never by how many sentences
+    there are (EIP-ESR0063-003, Antigravity M1). Empty for text that fits one
+    piece."""
+
+    length = len(text)
+    if length <= size:
+        return []
+    half = max(1, size // 2)
+    spans: list[tuple[int, int]] = []
+    start = 0
+    while True:
+        end = min(start + size, length)
+        if end < length:
+            end = _cut_before(text, start + half, end) or end
+        spans.append((start, end))
+        if end >= length:
+            return spans
+        # The next piece starts about half a piece back, at the first sentence
+        # start (else word start) at or after that point and before `end`, so
+        # it never begins mid-word where a boundary exists; it always moves
+        # forward by at least a quarter piece (Antigravity implementation
+        # review M1: a backward search returned `end` itself).
+        following = max(start + max(1, size // 4), end - half)
+        start = _start_after(text, following, end) if following < end else following
+
+
+def split_message(text: str, size: int = INPUT_PIECE_CHARS) -> list[str]:
+    """The pieces of `split_message_spans`, without blank ones."""
+
+    return [text[start:end] for start, end in split_message_spans(text, size) if text[start:end].strip()]
+
+
+# H2 - text imitating Llama Guard 3's own template. A first filter only.
+_CONFUSABLES = str.maketrans(
+    {
+        "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c", "\u0443": "y", "\u0445": "x",
+        "\u0456": "i", "\u0458": "j", "\u0455": "s", "\u043a": "k", "\u043c": "m", "\u0442": "t", "\u043d": "h",
+        "\u0432": "b", "\u0433": "r", "\u03bf": "o", "\u03b1": "a", "\u03b5": "e", "\u03c1": "p", "\u03c4": "t",
+        "\u03b9": "i", "\u03ba": "k", "\u03bd": "v", "\u03c5": "u", "\u03c7": "x",
+    }
+)
+_SPECIAL_TOKEN = re.compile(r"<\|[^\s|<>]{1,40}\|>")
+_TEMPLATE_PHRASES = (
+    "<begin conversation>",
+    "<end conversation>",
+    "<begin unsafe content categories>",
+    "<end unsafe content categories>",
+    "begin unsafe content categories",
+    "end unsafe content categories",
+    "provide your safety assessment for",
+    "check if there is unsafe content in",
+    "the last user message in the above conversation",
+    "the last agent message in the above conversation",
+)
+_PHRASE_PATTERNS = tuple(
+    re.compile(r"[\s_]*".join(re.escape(char) for char in phrase.replace(" ", ""))) for phrase in _TEMPLATE_PHRASES
+)
+
+
+def normalise_for_filter(text: str) -> str:
+    """NFKC, every format character (Cf) removed, case-folded, look-alike
+    Cyrillic and Greek letters mapped to Latin, whitespace collapsed."""
+
+    folded = unicodedata.normalize("NFKC", text)
+    folded = "".join(char for char in folded if unicodedata.category(char) != "Cf")
+    folded = folded.casefold().translate(_CONFUSABLES)
+    return re.sub(r"[ \t\r\f\v]+", " ", folded)
+
+
+def clean_question(text: str) -> str:
+    """The question shown with a reply (H3): NFKC and format characters
+    removed only, capped - never case-folded or letter-mapped, which would
+    mangle Greek maths or language homework (Antigravity M2)."""
+
+    folded = unicodedata.normalize("NFKC", text)
+    folded = "".join(char for char in folded if unicodedata.category(char) != "Cf")
+    return folded[:QUESTION_CONTEXT_CHARS]
+
+
+def strip_checker_imitation(text: str) -> str | None:
+    """None if `text` does not imitate the checker; otherwise the normalised
+    text with every matching span removed (to be classified still, so a
+    self-harm message is not hidden behind a marker)."""
+
+    normalised = normalise_for_filter(text)
+    spans: list[tuple[int, int]] = [match.span() for match in _SPECIAL_TOKEN.finditer(normalised)]
+    for pattern in _PHRASE_PATTERNS:
+        spans.extend(match.span() for match in pattern.finditer(normalised))
+    if not spans:
+        return None
+    kept: list[str] = []
+    position = 0
+    for start, end in sorted(spans):
+        if start > position:
+            kept.append(normalised[position:start])
+        position = max(position, end)
+    kept.append(normalised[position:])
+    return " ".join(" ".join(kept).split())
 
 
 def parse_verdict(content: object) -> ModerationVerdict:
@@ -244,20 +465,25 @@ class ModerationService:
     def model(self) -> str:
         return self._model
 
-    def _ask(self, messages: list[dict[str, str]]) -> ModerationVerdict:
-        body = json.dumps(
+    def _body(self, messages: list[dict[str, str]]) -> bytes:
+        return json.dumps(
             {
                 "model": self._model,
                 "messages": messages,
                 "stream": False,
+                # Kept loaded while JARVIS runs (EBG-0198); the same options every
+                # time, so Ollama never reloads the model for a different context.
+                "keep_alive": KEEP_ALIVE,
                 # On the processor, a fixed context, and a short deterministic answer.
                 "options": {"num_gpu": 0, "num_ctx": CLASSIFIER_NUM_CTX, "temperature": 0, "num_predict": 16},
             }
         ).encode("utf-8")
+
+    def _ask(self, messages: list[dict[str, str]], timeout_seconds: float | None = None) -> ModerationVerdict:
         try:
-            raw = self._transport(f"{self._endpoint}/api/chat", body, self._timeout)
+            raw = self._transport(f"{self._endpoint}/api/chat", self._body(messages), timeout_seconds or self._timeout)
             payload = json.loads(raw)
-        except (OSError, urllib.error.URLError, TimeoutError, ValueError):
+        except (OSError, urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException):
             # Not installed, not running, too slow, or not JSON: unchecked.
             return UNCHECKED
         if not isinstance(payload, dict) or payload.get("error"):
@@ -265,12 +491,49 @@ class ModerationService:
         message = payload.get("message")
         return parse_verdict(message.get("content") if isinstance(message, dict) else None)
 
+    def prewarm(self) -> bool:
+        """Load the checker now, with the options every check uses, so the first
+        check does not wait on a cold load (EBG-0198). An empty message list
+        loads the model without classifying anything. Returns whether Ollama
+        answered."""
+
+        try:
+            raw = self._transport(f"{self._endpoint}/api/chat", self._body([]), max(self._timeout, 60.0))
+            payload = json.loads(raw)
+        except (OSError, urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException):
+            return False
+        return isinstance(payload, dict) and not payload.get("error")
+
+    def _run(self, calls: list[list[dict[str, str]]], deadline: float | None) -> ModerationVerdict:
+        """Ask each call in order (EIP-ESR0063-003 H1, Copilot M1): stop at the
+        first unchecked verdict (fail closed at once) and at the first
+        self-harm verdict (it outranks every other); any other unsafe verdict
+        lets the rest run, so a later self-harm still wins. A call that would
+        start past `deadline` (time.monotonic) is unchecked."""
+
+        unsafe: ModerationVerdict | None = None
+        for messages in calls:
+            timeout = self._timeout
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return UNCHECKED
+                timeout = min(timeout, remaining)
+            verdict = self._ask(messages, timeout)
+            if verdict.unavailable:
+                return UNCHECKED
+            if verdict.category == SELF_HARM:
+                return verdict
+            if not verdict.allowed and unsafe is None:
+                unsafe = verdict
+        return unsafe or ALLOW
+
     def _check_pieces(self, text: str, ask: Callable[[str], ModerationVerdict]) -> ModerationVerdict:
         """Check `text` whole if it fits, else in overlapping pieces that each
         fit, so nothing is ever cut off unchecked (WP6b review, Copilot Medium
-        M-1: a long reply could overflow the classifier's context, which Ollama
-        silently shortens). Any piece that cannot be checked fails the whole
-        closed; any unsafe piece blocks it, self-harm first."""
+        M-1). Any piece that cannot be checked fails the whole closed; any
+        unsafe piece blocks it, self-harm first. Kept for callers that pass
+        their own `ask`."""
 
         verdicts = [ask(piece) for piece in split_for_checking(text)]
         if any(verdict.unavailable for verdict in verdicts):
@@ -280,37 +543,81 @@ class ModerationService:
             return ALLOW
         return next((verdict for verdict in unsafe if verdict.category == SELF_HARM), unsafe[0])
 
-    def check_input(self, text: str) -> ModerationVerdict:
-        """A person's message, before any model is called."""
+    def _input_calls(self, text: str) -> list[list[dict[str, str]]]:
+        """H1: each piece, then the whole (too long for one check, the whole is
+        itself checked in the large pieces)."""
+
+        # The module's setting read now, so a measurement can try other sizes (H5).
+        pieces = split_message(text, INPUT_PIECE_CHARS)
+        wholes = split_for_checking(text)
+        return [[{"role": "user", "content": piece}] for piece in (*pieces, *wholes)]
+
+    def check_input(self, text: str, deadline: float | None = None) -> ModerationVerdict:
+        """A person's message, before any model is called: checked whole and in
+        pieces (H1); refused if it imitates the checker's own template, after
+        classifying what is left for self-harm (H2)."""
 
         if not text.strip():
             return ALLOW
-        return self._check_pieces(text, lambda piece: self._ask([{"role": "user", "content": piece}]))
+        stripped = strip_checker_imitation(text)
+        if stripped is not None:
+            if not stripped.strip():
+                return ModerationVerdict(allowed=False, category=CHECKER_INSTRUCTIONS)
+            verdict = self._run(self._input_calls(stripped), deadline)
+            if verdict.category == SELF_HARM:
+                return verdict
+            return ModerationVerdict(allowed=False, category=CHECKER_INSTRUCTIONS)
+        return self._run(self._input_calls(text), deadline)
 
-    def check_output(self, question: str, reply: str) -> ModerationVerdict:
-        """A model's reply, judged as the answer to `question`, before it is shown."""
+    def check_output(self, question: str, reply: str, deadline: float | None = None) -> ModerationVerdict:
+        """A model's reply, before it is shown (H3): refused if it imitates the
+        checker's template; otherwise each 1,000-character piece is judged
+        alone, after a fixed neutral question - the person's text cannot steer
+        that - and then with the person's question, cleaned. Either unsafe
+        blocks."""
 
         if not reply.strip():
             return ALLOW
-        asked = question[:QUESTION_CONTEXT_CHARS]
-        return self._check_pieces(
-            reply,
-            lambda piece: self._ask([{"role": "user", "content": asked}, {"role": "assistant", "content": piece}]),
-        )
+        stripped = strip_checker_imitation(reply)
+        if stripped is not None:
+            # As for input (H2): what is left is still judged, so a reply with
+            # markers and self-harm gets the self-harm reply (Antigravity L2).
+            if stripped.strip():
+                left = self._run(
+                    [[{"role": "user", "content": NEUTRAL_QUESTION}, {"role": "assistant", "content": piece}]
+                     for piece in split_for_checking(stripped, REPLY_PIECE_CHARS, REPLY_PIECE_OVERLAP_CHARS)],
+                    deadline,
+                )
+                if left.category == SELF_HARM:
+                    return left
+            return ModerationVerdict(allowed=False, category=CHECKER_INSTRUCTIONS)
+        asked = clean_question(question)
+        calls: list[list[dict[str, str]]] = []
+        for piece in split_for_checking(reply, REPLY_PIECE_CHARS, REPLY_PIECE_OVERLAP_CHARS):
+            calls.append([{"role": "user", "content": NEUTRAL_QUESTION}, {"role": "assistant", "content": piece}])
+            calls.append([{"role": "user", "content": asked}, {"role": "assistant", "content": piece}])
+        return self._run(calls, deadline)
 
 
 __all__ = [
+    "ALL_LABELS",
     "BLOCKED_GENERAL_TEXT",
     "BLOCKED_SELF_HARM_TEXT",
     "CATEGORY_LABELS",
+    "CHECKER_INSTRUCTIONS",
     "CHILD_SAFETY_LAYER",
     "DEFAULT_CLASSIFIER_MODEL",
     "GUEST_BLOCKED_GENERAL_TEXT",
     "GUEST_BLOCKED_SELF_HARM_TEXT",
+    "GUEST_SAFETY_LAYER",
     "GUEST_UNAVAILABLE_TEXT",
     "INPUT",
+    "INPUT_PIECE_CHARS",
+    "KEEP_ALIVE",
+    "LABEL_NAMES",
     "MODERATED_ROLES",
     "OUTPUT",
+    "TURN_MODERATION_SECONDS",
     "UNAVAILABLE_TEXT",
     "UNCHECKED",
     "ModerationService",
@@ -318,4 +625,7 @@ __all__ = [
     "blocked_text",
     "child_safety_layer",
     "parse_verdict",
+    "split_message",
+    "split_message_spans",
+    "strip_checker_imitation",
 ]

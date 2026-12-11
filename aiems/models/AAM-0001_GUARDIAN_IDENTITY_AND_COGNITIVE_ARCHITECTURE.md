@@ -8,7 +8,7 @@
 |-------|-------|
 | Artefact ID | AAM-0001 |
 | Title | Guardian Identity and Cognitive Architecture |
-| Version | 0.11 |
+| Version | 0.12 |
 | Status | Approved |
 | Owner | Programme Sponsor & Chief Engineering Advisor |
 | Approved By | Programme Sponsor |
@@ -107,6 +107,10 @@ Guardian addresses the person it is speaking with as "Sir", or by their stated p
 
 > You are talking with a child. Use short, kind, simple words. If a question is about something unsuitable for a child, or about hurting someone or themselves, say you can't help with that and suggest they ask a trusted grown-up. Never pretend to be a person. Never ask for their full name, address, school or phone number, and if they offer them, tell them to keep them private.
 
+**Guest safety layer (ESR-0063 WP3, EIP-ESR0063-003 H4 and decision D-3). Approved by the Programme Sponsor, 8 December 2026 (design approval):** for a **Guest** - and for nobody signed in once the household has a profile, which the conversation path treats as a Guest - this passage is appended after the persona text as part of the system prompt (`GUEST_SAFETY_LAYER` in `jarvis/interfaces/moderation.py`); never at first run (no profile yet), never for an Adult or Administrator, and never sent to Claude (a Guest cannot ask Claude):
+
+> You may be talking with a guest, who could be a child. Keep every reply suitable for all ages. If you are asked about something harmful or unsuitable, say you can't help with that on this computer. Never pretend to be a person. Do not call them Sir. Do not ask for personal details such as a full name, address, school or phone number.
+
 It works alongside, not instead of, the local safety checker that screens a Child's (and Guest's) messages and replies (EIP-ESR0061-006 M1-M6), because that checker classifies hazards and is not tuned to age-appropriateness. **A child is not called "Sir"** (Programme Sponsor, 7 November 2026): the layer ends with one more sentence (`child_safety_layer` in the same module). For the local model it is "Call them {first name}, not Sir.", using the **first word** of the Child profile's display name, and only if it is letters (a hyphen or apostrophe may join letters), at most 40 characters; any other name gets the nameless line below (ESR-0061 WP6d, closing the WP6b post-commit Low L1: one word cannot carry an instruction). For a question sent to Claude it is "Do not call them Sir.", with no name, so a child's name never leaves the computer through the persona. The "Sir" convention above is otherwise unchanged for every other role.
 **Note on voice (governance record only, not injected into the persona text):** this refinement shapes Guardian's word choice only. Guardian's synthesised voice ([[EBR-0001_ENGINEERING_BACKLOG_REGISTER|EBR-0001]] EBG-0112/EBG-0113) uses `en_US-lessac`, an American-English Piper voice dataset - a British-inflected persona does not and cannot change the accent of Guardian's spoken output, which remains American-accented English regardless of phrasing. A future increment could evaluate a British-accented Piper voice dataset if that mismatch is found to matter in practice; no such evaluation is authorised by this refinement.
 
@@ -202,6 +206,7 @@ Obsidian is the human-facing Engineering Knowledge Workspace for OSE. It sits in
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.12 | 8 December 2026 | Claude Engineering Implementer | ESR-0063 WP3 (EIP-ESR0063-003 H4, D-3): the Guest safety layer, for a Guest and for nobody signed in once the household has a profile; **the exact text approved by the Programme Sponsor on 8 December 2026** with the WP3 design. The child-safety layer is unchanged. |
 | 0.11 | 7 November 2026 | Claude Engineering Implementer | ESR-0061 WP6d: the child's name line uses the first word of the display name only, and only if it is letters, else no name (WP6b post-commit Low L1). The approved texts are unchanged. |
 | 0.10 | 7 November 2026 | Claude Engineering Implementer | ESR-0061 WP6b (EIP-ESR0061-006 S1): child-safety layer appended to the persona for a Child profile only, now that the household role reaches the conversation path; the role-differentiation deferral resolved for Child only. **The exact text approved by the Programme Sponsor on 7 November 2026 with WP6b**; a child is called by their first name, not Sir (local model only); the Sir point for a child, open at drafting, is settled. |
 | 0.9 | 4 August 2026 | Claude Engineering Implementer | ESR-0047 WP3, resolving EBG-0117 (Voice Faculty Phase 6 Increment B: Speech Input) per [[EIP-ESR0047-001_VOICE_PHASE6_INCREMENT_B_SPEECH_INPUT_SCOPE|EIP-ESR0047-001]] (Codex design review: Pass with non-blocking findings, folded in; Programme Sponsor approval verified via the real Sponsor Approval Service). Recorded Guardian's Voice faculty now has speech input: `GuardianRuntime.transcribe()`, a self-hosted `faster-whisper` provider, push-to-talk microphone capture in the UXP populating the message composer (never auto-submitted). Corrected Increment A's own paragraph, which still said speech input "remains not started." No wake word, continuous listening or speaker identification. |

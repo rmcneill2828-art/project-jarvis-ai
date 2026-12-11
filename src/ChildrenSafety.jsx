@@ -29,6 +29,8 @@ export const CATEGORY_NAMES = {
   code_interpreter_abuse: "Misuse of computer code",
   unspecified: "Unsafe (kind not given)",
   moderation_unavailable: "Not checked: the safety checker was not available",
+  // ESR-0063 WP3 (H2, D-4): a neutral name - a pasted web page about AI can contain it too.
+  checker_instructions: "Text that looks like the safety checker's own instructions",
 };
 
 export const DIRECTION_NAMES = {

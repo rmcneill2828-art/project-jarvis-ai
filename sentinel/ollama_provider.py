@@ -110,6 +110,10 @@ class OllamaProvider:
             ),
             "stream": False,
             "think": False,
+            # Kept loaded while JARVIS runs (ESR-0063 WP3 D-5, EBG-0198): Ollama
+            # otherwise unloads a model after five idle minutes, and the next
+            # question waits for a full load.
+            "keep_alive": -1,
             "options": {"num_ctx": DEFAULT_NUM_CTX},
         }
         if self._configuration.max_output_tokens is not None:
