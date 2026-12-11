@@ -1456,8 +1456,9 @@ class StdioRpcServer:
         if warmup is None and setup is not None:
             warmup = ModelWarmup(setup.endpoint, setup.choice.current, self._runtime.moderation)
         self._warmup = warmup
-        if warmup is not None:
-            warmup.start()
+        # Through the same guard as a sign-in: a load that cannot start never
+        # stops the backend starting (WP3 post-commit review, Antigravity L1).
+        self._start_warmup()
         return warmup
 
     def _start_warmup(self) -> None:

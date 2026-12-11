@@ -1,6 +1,6 @@
 # JARVIS User Guide
 
-**Version 1.3, 8 December 2026, for JARVIS Guardian Shell 0.2.1 and later.** The PIN history (Section 4) and the Guest instructions below arrive in the release after 0.2.1.
+**Version 1.3, 8 December 2026, for JARVIS Guardian Shell 0.2.2.** The PIN history (Section 4) and the Guest instructions below arrived in 0.2.2.
 
 JARVIS is an AI assistant that runs on your own computer. It answers with an AI model on the computer itself. It can also ask Claude, a service on the internet, but only when you confirm one question at a time. The [data map](DATA_MAP.md) lists everything JARVIS keeps; the [parents' guide](PARENTS_GUIDE.md) covers children.
 

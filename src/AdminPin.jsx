@@ -365,7 +365,9 @@ function historyLine(entry) {
     case "pinChanged":
       // A change of a PIN set after a reset is not credited to a name either
       // (WP2 post-commit review M1).
-      if (entry.occurrences > 1) return `PIN changed ${entry.occurrences} times ${span}.`;
+      if (entry.occurrences > 1) {
+        return `PIN changed ${entry.occurrences} times ${span}${entry.afterReset ? ", after a reset" : ""}.`;
+      }
       return entry.afterReset ? `PIN changed ${span}, after a reset.` : `PIN changed ${span}${by}.`;
     case "pinReset":
       return `PIN reset from the command line on ${when(entry.at)}.`;

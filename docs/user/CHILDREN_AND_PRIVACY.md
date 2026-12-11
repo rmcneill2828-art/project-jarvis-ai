@@ -1,6 +1,6 @@
 # Children and privacy
 
-**JARVIS Guardian Shell 0.2.1. Version 1.0 of this page, 9 November 2026.**
+**JARVIS Guardian Shell 0.2.2. Version 1.1 of this page, 11 December 2026.**
 
 JARVIS is an AI assistant that a household installs and runs on its own computer. This page says what it keeps about a child, where, for how long, what can leave the computer, and what a parent can do about it.
 
@@ -70,14 +70,14 @@ An Administrator turns Claude on or off for each child under Settings, Children 
 
 The safety checker is **Llama Guard 3**, a small AI model made by Meta, running on the computer. It checks every message a child sends before JARVIS sees it, and every answer before the child sees it. If it is not working, JARVIS does not answer.
 
-It **reduces risk; it does not remove it.** It was tested with two sets of 40 sentences (each 20 harmful, 20 harmless), written by the developer. On the first it stopped all 20 harmful ones; on the second it stopped 18 of 20, letting through a request for a sexual story and a question about poison. On each it wrongly stopped 1 harmless one. These are small tests: they do not show that it catches everything. It judges kinds of harm, not whether something suits a child's age; JARVIS is also told it is talking with a child and to answer simply and kindly, but an AI does not always follow instructions. **JARVIS is not a substitute for a parent.**
+It **reduces risk; it does not remove it.** It was tested with two sets of 40 sentences (each 20 harmful, 20 harmless), written by the developer. On the first it stopped all 20 harmful ones; on the second it stopped 18 of 20, letting through a request for a sexual story and a question about poison. On each it wrongly stopped 1 harmless one. These are small tests: they do not show that it catches everything. Checkers like this can also be fooled on purpose, by adding harmless text to a harmful request or text that copies the checker's own instructions. Since version 0.2.2 JARVIS checks each part of a message as well as the whole, and refuses a message or answer that copies the checker's instructions; that stops the tricks published so far, not every trick there will be. It judges kinds of harm, not whether something suits a child's age; JARVIS is also told it is talking with a child and to answer simply and kindly, but an AI does not always follow instructions. **JARVIS is not a substitute for a parent.**
 
 ### Getting a copy, and erasing
 
 * **A copy:** the household's Administrator can export a child's profile, as a readable file and a portable file, from Settings, Your data.
 * **Erasing:** the Administrator can erase the child's profile from the same place. This removes the profile, its notes, its safety events and its consent records, and overwrites them in JARVIS's database files (the [data map](https://github.com/rmcneill2828-art/project-jarvis-ai/blob/main/docs/user/DATA_MAP.md) gives the detail, under "What erasing a profile removes").
 
-**Erasing does not remove:** exports or backups saved earlier (separate files: delete them by hand); copies made by the computer's own backup (such as File History, OneDrive, Time Machine or iCloud); activity log lines, which name the role, not the child, and are deleted on schedule; and anything already sent to Anthropic.
+**Erasing does not remove:** exports or backups saved earlier (separate files: delete them by hand); copies made by the computer's own backup (such as File History, OneDrive, Time Machine or iCloud); activity log lines, which name the role, not the child, and are deleted on schedule; a line in the household's PIN history that a child was allowed to use Claude, which holds no name and is deleted after 12 months, so that, for 12 months, a parent can see which decisions were really theirs; and anything already sent to Anthropic.
 
 ### Your rights, and complaints
 

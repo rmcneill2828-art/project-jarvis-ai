@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "0.2.1"
+version = "0.2.2"
 description = "JARVIS AI Platform"
 requires-python = ">=3.12"
 dependencies = [
@@ -44,6 +44,9 @@ dev = [
     "pytest",
     "pip-audit",
     "pyinstaller>=6.22.3",
+    # The public "Children and privacy" page build (ESR-0063 WP6), pinned so a
+    # rebuild is byte-for-byte reproducible.
+    "markdown-it-py==4.2.0",
 ]
 
 [project.scripts]
