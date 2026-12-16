@@ -16,7 +16,7 @@ dependencies = [
     # transcription fails on a fresh install (checked again 16 December 2026).
     # Lift once faster-whisper adapts, and remove the matching `av` ignore in
     # .github/dependabot.yml at the same time.
-    "av>=18.0.0,<19",
+    "av>=18.1.1,<19",
     # Kokoro (EBG-0125, EIP-ESR0053-002): Guardian's production speech-output
     # provider as of this addition, replacing Piper. Promoted here from the
     # now-removed evaluation-only `voice-eval` optional group once the live
