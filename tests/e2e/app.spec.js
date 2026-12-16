@@ -423,11 +423,13 @@ async function mockTauriIpc(
             if (!claude) return Promise.reject(new Error("provider.status unavailable"));
             return Promise.resolve({
               claude: {
-                configured: true,
+                // `followsKey`: as the backend, configured only while a key is set.
+                configured: !claude.followsKey || keyState.source !== "none",
                 model: "claude-sonnet-5-5",
                 // As the backend: only an Administrator or an Adult may ask Claude.
                 mayEscalate:
                   claude.mayEscalate !== false &&
+                  (!claude.followsKey || keyState.source !== "none") &&
                   (!state.active ||
                     ["Administrator", "Adult"].includes(state.active.role) ||
                     (state.active.role === "Child" && consentStatus(state.active.id).allowed)),
@@ -2648,6 +2650,27 @@ test("saving a key clears the box, says it is saved, and never shows the key aga
   await expect(page.getByRole("button", { name: "Remove key" })).toBeVisible();
 });
 
+test("saving and removing a key changes what is available at once, without signing in again", async ({ page }) => {
+  // EBG-0199: the panel kept the state from sign-in until JARVIS restarted.
+  await mockTauriIpc(page, { claude: { followsKey: true } });
+  await page.goto("/");
+  const claude = page.locator('.available-column [data-capability="claude"]');
+  await expect(claude).toHaveAttribute("data-capability-state", "not-available");
+
+  await openView(page, "Settings");
+  await page.getByLabel("Claude API key").fill(GOOD_KEY);
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.locator(".claude-key-status")).toContainText("A key is saved on this computer.");
+  await openView(page, "Guardian");
+  await expect(claude).toHaveAttribute("data-capability-state", "ready");
+
+  await openView(page, "Settings");
+  await page.getByRole("button", { name: "Remove key" }).click();
+  await expect(page.locator(".claude-key-status")).toContainText("No key is set");
+  await openView(page, "Guardian");
+  await expect(claude).toHaveAttribute("data-capability-state", "not-available");
+});
+
 test("a malformed key is refused with the backend's words and nothing is saved", async ({ page }) => {
   await mockTauriIpc(page);
   await page.goto("/");
@@ -3357,6 +3380,22 @@ test("Settings: the PIN history lists resets and a set after a reset, with wrong
   await expect(items.nth(1)).toContainText("PIN reset from the command line");
   await expect(items.nth(2)).toContainText("21 wrong PIN tries between");
   await expect(items.nth(3)).toContainText("Robert allowed Sam to ask Claude");
+});
+
+test("Settings: each Change PIN box sits under its own label, one below another", async ({ page }) => {
+  // EBG-0201: with no style, labels and boxes ran together on one line.
+  await mockTauriIpc(page, { profiles: [ADMIN, SAM], activeProfile: ADMIN, pinMock: { set: true, pin: PIN } });
+  await page.goto("/");
+  await openView(page, "Settings");
+  const form = page.getByRole("form", { name: "Change the Administrator PIN" });
+  let previousBottom = 0;
+  for (const name of ["Current PIN", "New PIN (6 to 12 digits)", "The same new PIN again"]) {
+    const label = await form.getByText(name, { exact: true }).boundingBox();
+    const input = await form.getByLabel(name, { exact: true }).boundingBox();
+    expect(label.y).toBeGreaterThanOrEqual(previousBottom);
+    expect(input.y).toBeGreaterThanOrEqual(label.y + label.height);
+    previousBottom = input.y + input.height;
+  }
 });
 
 test("only an Administrator sees the PIN history", async ({ page }) => {

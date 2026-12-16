@@ -5,6 +5,12 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # PyAV 19 breaks faster-whisper's decoding, so every transcription fails
+      # (ESR-0062 WP3; declined again at ESR-0063 WP5, D-1). Remove this when
+      # the matching cap on `av` in pyproject.toml is lifted.
+      - dependency-name: "av"
+        versions: [">=19"]
 
   # Frontend Guardian Desktop Platform Shell (src/) - package.json at repository root.
   - package-ecosystem: "npm"

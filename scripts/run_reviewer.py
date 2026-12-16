@@ -4,7 +4,7 @@ on a bridge Work Package, read-only, and report what happened.
 ESR-0061 WP1c (R8), per EIP-ESR0061-001 Section 7.2. Usage:
 
     python scripts/run_reviewer.py --tool antigravity --session ESR-0061 \
-        --wp WP1c --prompt-file review.txt [--resume "text"]
+        --wp WP1c --prompt-file review.txt [--level high] [--resume "text"]
     python scripts/run_reviewer.py --check-settings
     python scripts/run_reviewer.py --install-settings
 
@@ -17,28 +17,36 @@ this script never writes findings. It:
   reaches a Windows `cmd.exe` command line (Copilot is a `.cmd` shim there);
 * runs Copilot with narrowly scoped read-only `--allow-tool` rules (ESR-0060's
   `shell(git:*)`/`shell(python:*)` also allowed `git push` and `python -c`),
-  and Antigravity headless with a Gemini model (`ANTIGRAVITY_MODEL`, Gemini 4
-  Carbon since ESR-0063 WP1) - never a Claude model, so the review stays
-  independent of the Engineering Implementer;
-* detects Copilot's monthly-quota failure and Antigravity's refused-tool
-  abort, naming the refused command so a `--resume` is one step;
-* confirms a new `sender: reviewer` transcript entry appeared, and says so
-  plainly if not.
+  and Antigravity headless with Gemini 4 Carbon (`ANTIGRAVITY_MODELS`) - never
+  a Claude model, so the review stays independent of the Engineering Implementer;
+* lets one reviewer run at a time, and counts a run a success when a new
+  `sender: reviewer` transcript entry appeared, whatever its output quotes;
+* otherwise says why: either tool's quota failure, or Antigravity's
+  refused-tool abort, naming the refused command so a `--resume` is one step.
 
-Exit codes: 0 verdict recorded; 2 usage or settings problem; 3 quota
-exhausted; 4 tool refused (run aborted); 5 finished without a verdict.
+Exit codes: 0 verdict recorded; 2 usage or settings problem, or another run in
+progress; 3 quota exhausted; 4 tool refused (run aborted); 5 finished, or timed
+out, without a verdict.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ALLOWLIST_PATH = REPO_ROOT / "scripts" / "reviewer" / "antigravity_allowlist.json"
@@ -47,14 +55,15 @@ ANTIGRAVITY_BRAIN = Path.home() / ".gemini" / "antigravity-cli" / "brain"
 REVIEWS_DIR = REPO_ROOT / ".aiems-exchange" / "reviews"
 TRANSCRIPT_DIR = REPO_ROOT / ".aiems-exchange" / "transcript"
 
-# Gemini 3.x is withdrawn from Antigravity (gemini-3.8-flash-high refused, 8 December
-# 2026). Gemini 4 Carbon is the tier Google describes as its deepest - a second
-# reviewer is there to catch what the first missed - at its highest offered level
-# (the level is part of the model name, so no separate --effort flag is passed).
-# Fallback, by changing this one line: gemini-4-neon-high, after a quota failure
-# or two runs past the print timeout in a session (EIP-ESR0063-001 D-1). Never a
+# Gemini 4 Carbon is the tier Google describes as its deepest - a second reviewer
+# is there to catch what the first missed (EIP-ESR0063-001 D-1). The level is part
+# of the model name, so no separate --effort flag is passed. Medium is the default
+# (EIP-ESR0063-005 D-4): four reviews at high used up the account's allowance. All
+# Gemini 4 models share that allowance, so medium makes it last longer; it is not a
+# fallback once it has run out. A closed choice, never a free model name: never a
 # Claude or orchestrator model.
-ANTIGRAVITY_MODEL = "gemini-4-carbon-high"
+ANTIGRAVITY_MODELS = {"medium": "gemini-4-carbon-medium", "high": "gemini-4-carbon-high"}
+DEFAULT_LEVEL = "medium"
 RUN_TIMEOUT_SECONDS = 45 * 60
 
 EXIT_OK, EXIT_USAGE, EXIT_QUOTA, EXIT_REFUSED, EXIT_NO_VERDICT = 0, 2, 3, 4, 5
@@ -74,8 +83,14 @@ COPILOT_ALLOWED_TOOLS = (
     "shell(python scripts/aiems_bridge.py return-findings:*)",
 )
 
-QUOTA_MARKER = "exceeded your monthly quota"
+# Looked for only when no verdict was recorded: a review may quote any of these
+# (EBG-0196). Either Antigravity phrase is enough.
+QUOTA_MARKERS = {
+    "copilot": ("exceeded your monthly quota",),
+    "antigravity": ("resource_exhausted", "individual quota reached"),
+}
 REFUSED_MARKER = "auto-denied"
+REFUSAL_BANNER = "jetski: no output produced"
 
 TOOL_RULES = {
     "antigravity": """
@@ -124,7 +139,7 @@ def launcher_instruction(prompt_path: Path) -> str:
     return f"Read the file {rel} in full and follow its instructions exactly"
 
 
-def build_command(tool: str, instruction: str, resume: str | None) -> list[str]:
+def build_command(tool: str, instruction: str, resume: str | None, level: str = DEFAULT_LEVEL) -> list[str]:
     if tool == "copilot":
         command = ["copilot", "-p", instruction, "-s"]
         for rule in COPILOT_ALLOWED_TOOLS:
@@ -133,7 +148,7 @@ def build_command(tool: str, instruction: str, resume: str | None) -> list[str]:
     command = ["agy"]
     if resume is not None:
         command.append("-c")
-    return command + ["-p", instruction, "--model", ANTIGRAVITY_MODEL, "--print-timeout", "40m"]
+    return command + ["-p", instruction, "--model", ANTIGRAVITY_MODELS[level], "--print-timeout", "40m"]
 
 
 def load_allowlist(repo_root: Path = REPO_ROOT) -> list[str]:
@@ -177,18 +192,50 @@ def install_settings() -> int:
     return len(added)
 
 
-def reviewer_entries_since(session: str, wp: str, since: datetime) -> list[str]:
+def reviewer_entries(session: str, wp: str) -> list[str]:
+    """Every reviewer entry in the transcript, oldest first. A run's own verdict
+    is what comes after the entries counted before it started: timestamps have
+    whole seconds, so they cannot tell two quick runs apart (EBG-0196)."""
+
     path = TRANSCRIPT_DIR / f"{session}-{wp}.md"
     if not path.exists():
         return []
-    entries = []
-    for block in path.read_text(encoding="utf-8", errors="replace").split("\n===\n"):
-        if "sender: reviewer" not in block:
-            continue
-        stamp = re.search(r"^timestamp: (\S+)$", block, re.MULTILINE)
-        if stamp and datetime.fromisoformat(stamp.group(1)) >= since:
-            entries.append(block.split("\n---\n", 1)[-1].strip())
-    return entries
+    blocks = path.read_text(encoding="utf-8", errors="replace").split("\n===\n")
+    return [
+        block.split("\n---\n", 1)[-1].strip()
+        for block in blocks
+        if re.search(r"^sender: reviewer$", block.split("\n---\n", 1)[0], re.MULTILINE)
+    ]
+
+
+class ReviewerBusyError(RuntimeError):
+    """Another reviewer run holds the lock."""
+
+
+@contextmanager
+def reviewer_lock() -> Iterator[None]:
+    """One reviewer at a time, so no run can claim another's verdict. An
+    operating-system lock: it is released when the process ends, however it
+    ends, so a killed run never leaves it behind."""
+
+    REVIEWS_DIR.mkdir(parents=True, exist_ok=True)
+    with (REVIEWS_DIR / "reviewer.lock").open("a+b") as handle:
+        handle.seek(0)
+        try:
+            if sys.platform == "win32":
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ReviewerBusyError from error
+        try:
+            yield
+        finally:
+            handle.seek(0)
+            if sys.platform == "win32":
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def _step_time(step: dict) -> datetime | None:
@@ -237,51 +284,84 @@ def last_refused_command(since: datetime | None = None, brain: Path | None = Non
     return f"{attempted} (last command attempted; the refusal itself was not logged)" if attempted else None
 
 
-def run_review(tool: str, session: str, wp: str, prompt: str, resume: str | None) -> int:
-    REVIEWS_DIR.mkdir(parents=True, exist_ok=True)
-    # Transcript timestamps have whole seconds; a verdict recorded in the same
-    # second the run started must still count.
-    started = datetime.now(UTC).replace(microsecond=0)
-    stamp = started.strftime("%Y%m%dT%H%M%SZ")
-    prompt_path = REVIEWS_DIR / f"{session}-{wp}-{stamp}-prompt.md"
-    output_path = REVIEWS_DIR / f"{session}-{wp}-{stamp}-output.txt"
+def _as_text(stream: str | bytes | None) -> str:
+    """A timed-out run can hand back bytes, or nothing, even in text mode."""
+
+    if stream is None:
+        return ""
+    return stream.decode("utf-8", errors="replace") if isinstance(stream, bytes) else stream
+
+
+def run_review(
+    tool: str, session: str, wp: str, prompt: str, resume: str | None, level: str = DEFAULT_LEVEL
+) -> int:
+    try:
+        with reviewer_lock():
+            return _run_review(tool, session, wp, prompt, resume, level)
+    except ReviewerBusyError:
+        print("Another reviewer run is in progress. Run reviewers one after the other.")
+        return EXIT_USAGE
+
+
+def _run_review(tool: str, session: str, wp: str, prompt: str, resume: str | None, level: str) -> int:
+    now = datetime.now(UTC)
+    # Antigravity's own log steps are compared with the start to whole seconds.
+    started = now.replace(microsecond=0)
+    name = f"{session}-{wp}-{now.strftime('%Y%m%dT%H%M%S%fZ')}-{tool}-{os.getpid()}"
+    prompt_path = REVIEWS_DIR / f"{name}-prompt.md"
+    output_path = REVIEWS_DIR / f"{name}-output.txt"
     body = resume if resume is not None else compose_prompt(tool, session, wp, prompt)
     prompt_path.write_text(body, encoding="utf-8")
 
-    command = build_command(tool, launcher_instruction(prompt_path), resume)
+    command = build_command(tool, launcher_instruction(prompt_path), resume, level)
     executable = shutil.which(command[0])
     if executable is None:
         print(f"{command[0]}: not found on PATH")
         return EXIT_USAGE
-    completed = subprocess.run(
-        [executable, *command[1:]],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        stdin=subprocess.DEVNULL,
-        timeout=RUN_TIMEOUT_SECONDS,
-        check=False,
-    )
-    output = (completed.stdout or "") + (completed.stderr or "")
+    already_recorded = len(reviewer_entries(session, wp))
+    timed_out = False
+    try:
+        completed = subprocess.run(
+            [executable, *command[1:]],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdin=subprocess.DEVNULL,
+            timeout=RUN_TIMEOUT_SECONDS,
+            check=False,
+        )
+        output = _as_text(completed.stdout) + _as_text(completed.stderr)
+    except subprocess.TimeoutExpired as error:
+        timed_out = True
+        output = _as_text(error.stdout) + _as_text(error.stderr)
     output_path.write_text(output, encoding="utf-8")
     print(f"Output saved to {output_path.relative_to(REPO_ROOT)}")
 
-    if QUOTA_MARKER in output:
-        print("Reviewer quota exhausted - no review ran.")
+    # A recorded verdict is the success, whatever the output quotes (EBG-0196).
+    new_entries = reviewer_entries(session, wp)[already_recorded:]
+    if new_entries:
+        if timed_out:
+            print(f"Warning: {tool} recorded a verdict but then ran past the time limit.")
+        elif output.lstrip().startswith(REFUSAL_BANNER):
+            print(f"Warning: {tool} recorded a verdict but was then stopped on a refused tool.")
+        print(f"Verdict recorded by {tool}:\n" + new_entries[-1][:2000])
+        return EXIT_OK
+
+    if timed_out:
+        print(f"{tool} ran past the time limit without recording a verdict.")
+        return EXIT_NO_VERDICT
+    if any(marker in output.lower() for marker in QUOTA_MARKERS[tool]):
+        print(f"{tool}: quota exhausted - no verdict recorded.")
         return EXIT_QUOTA
     if REFUSED_MARKER in output:
         refused = last_refused_command(since=started) if tool == "antigravity" else None
         print("Reviewer run aborted on a refused tool" + (f": {refused}" if refused else "."))
         print("If the command is read-only and safe, extend the allow-list deliberately, then --resume.")
         return EXIT_REFUSED
-    entries = reviewer_entries_since(session, wp, started)
-    if not entries:
-        print("The reviewer finished without recording a verdict in the transcript.")
-        return EXIT_NO_VERDICT
-    print("Verdict recorded:\n" + entries[-1][:2000])
-    return EXIT_OK
+    print(f"{tool} finished without recording a verdict in the transcript.")
+    return EXIT_NO_VERDICT
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -291,6 +371,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--wp")
     parser.add_argument("--prompt-file", type=Path)
     parser.add_argument("--resume", help="Continue the last Antigravity conversation with this message")
+    parser.add_argument(
+        "--level",
+        choices=tuple(ANTIGRAVITY_MODELS),
+        help=f"Antigravity's reasoning level (default {DEFAULT_LEVEL}; high for a High-risk review)",
+    )
     parser.add_argument("--check-settings", action="store_true")
     parser.add_argument("--install-settings", action="store_true")
     args = parser.parse_args(argv)
@@ -309,10 +394,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--tool, --session and --wp are required for a review run")
     if args.resume is not None and args.tool != "antigravity":
         parser.error("--resume is only supported for Antigravity")
+    if args.level is not None and args.tool != "antigravity":
+        parser.error("--level is only supported for Antigravity")
     if args.resume is None and args.prompt_file is None:
         parser.error("--prompt-file is required unless --resume is given")
     prompt = args.prompt_file.read_text(encoding="utf-8") if args.prompt_file else ""
-    return run_review(args.tool, args.session, args.wp, prompt, args.resume)
+    return run_review(args.tool, args.session, args.wp, prompt, args.resume, args.level or DEFAULT_LEVEL)
 
 
 if __name__ == "__main__":

@@ -88,7 +88,10 @@ export function PrivacyNotice() {
   );
 }
 
-export function ClaudeKeySection() {
+// `onKeyChanged`: the rest of the app reads Claude's availability again after a
+// key is saved, removed or tested (EBG-0199); it would otherwise show the state
+// from sign-in.
+export function ClaudeKeySection({ onKeyChanged }) {
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState(null);
   const [draft, setDraft] = useState("");
@@ -129,6 +132,7 @@ export function ClaudeKeySection() {
       (result) => {
         setDraft("");
         setStatus(result);
+        onKeyChanged?.();
         setMessage("The key is saved on this computer.");
       },
     );
@@ -138,6 +142,7 @@ export function ClaudeKeySection() {
       () => invoke("remove_claude_key"),
       (result) => {
         setStatus(result);
+        onKeyChanged?.();
         setMessage(
           result.configured
             ? "The saved key was removed. The key from the ANTHROPIC_API_KEY setting is still in use."
@@ -151,6 +156,7 @@ export function ClaudeKeySection() {
     return run(
       () => invoke("test_claude_key"),
       (result) => {
+        onKeyChanged?.();
         if (result.ok) setMessage("Claude accepted the key.");
         else if (result.failure === "no_key") setProblem("There is no key to test.");
         else setProblem("Claude did not accept a test request. Check the key, then try again.");
@@ -662,6 +668,7 @@ export function SettingsView({
   onProfileErased,
   onProfileAdded,
   onRunSetup,
+  onKeyChanged,
 }) {
   // Bumped when the PIN is set, so the add-profile form appears at once.
   const [pinVersion, setPinVersion] = useState(0);
@@ -670,7 +677,7 @@ export function SettingsView({
       {canChangeHouseholdSettings(role) && <PinSection onStatusChanged={() => setPinVersion((value) => value + 1)} />}
       {canChangeHouseholdSettings(role) && <PinHistorySection refreshKey={pinVersion} />}
       {canChangeHouseholdSettings(role) && <AddProfileSection pinVersion={pinVersion} onProfileAdded={onProfileAdded} />}
-      {canChangeClaudeKey(role) && <ClaudeKeySection />}
+      {canChangeClaudeKey(role) && <ClaudeKeySection onKeyChanged={onKeyChanged} />}
       {canChangeHouseholdSettings(role) && <ChildrenAndSafety profiles={profiles} />}
       <MemorySharingSection
         role={role}

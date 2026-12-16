@@ -1386,6 +1386,7 @@ export function App() {
             pullFinished={pullFinished}
             useWhenDoneRef={useWhenDoneRef}
             onPullFinishedHandled={() => setPullFinished(null)}
+            onKeyChanged={() => setClaudeStatusVersion((value) => value + 1)}
           />
         )}
 
@@ -1530,6 +1531,7 @@ export function App() {
               <SettingsView
                 role={role}
                 onRunSetup={() => setSetupSession("again")}
+                onKeyChanged={() => setClaudeStatusVersion((value) => value + 1)}
                 profiles={profiles}
                 activeProfile={activeProfile}
                 onProfileAdded={(created) => setProfiles((current) => [...current, created])}

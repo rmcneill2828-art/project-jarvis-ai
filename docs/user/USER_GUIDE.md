@@ -1,6 +1,6 @@
 # JARVIS User Guide
 
-**Version 1.3, 8 December 2026, for JARVIS Guardian Shell 0.2.2.** The PIN history (Section 4) and the Guest instructions below arrived in 0.2.2.
+**Version 1.4, 16 December 2026, for JARVIS Guardian Shell 0.2.2.** The PIN history (Section 4) and the Guest instructions below arrived in 0.2.2.
 
 JARVIS is an AI assistant that runs on your own computer. It answers with an AI model on the computer itself. It can also ask Claude, a service on the internet, but only when you confirm one question at a time. The [data map](DATA_MAP.md) lists everything JARVIS keeps; the [parents' guide](PARENTS_GUIDE.md) covers children.
 
@@ -12,8 +12,8 @@ Download the installer from the release page and check it before running it. Eac
 
 | | Windows | macOS (Apple silicon) |
 |---|---|---|
-| File | `JARVIS.Guardian.Shell_0.2.1_x64-setup.exe` | `JARVIS.Guardian.Shell_0.2.1_aarch64.dmg` |
-| Check it | In PowerShell: `Get-FileHash .\JARVIS.Guardian.Shell_0.2.1_x64-setup.exe` | In Terminal: `shasum -a 256 JARVIS.Guardian.Shell_0.2.1_aarch64.dmg` |
+| File | `JARVIS.Guardian.Shell_0.2.2_x64-setup.exe` | `JARVIS.Guardian.Shell_0.2.2_aarch64.dmg` |
+| Check it | In PowerShell: `Get-FileHash .\JARVIS.Guardian.Shell_0.2.2_x64-setup.exe` | In Terminal: `shasum -a 256 JARVIS.Guardian.Shell_0.2.2_aarch64.dmg` |
 | | The result must match the `.sha256` file. If it does not, do not run it. | The same |
 | Install | Run the installer | Open the `.dmg` and drag JARVIS to Applications |
 | The first warning | JARVIS is not signed with a paid certificate, so Windows SmartScreen warns. Choose **More info**, then **Run anyway**. | The first time, macOS refuses to open it. Open **System Settings, Privacy & Security**, find JARVIS near the bottom and choose **Open Anyway**. It does not ask again. macOS 13 or later is needed. |

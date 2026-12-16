@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-006 |
 | Title | Engineering Implementation Package: WP6 Release 0.2.2 |
-| Version | 0.2 |
-| Status | Approved through the Sponsor Approval Service (2026-12-11T16:27:42Z on `f12ef22`), the page 1.1 text and proceeding on Copilot's review included; committed; then the tag, the release run and the page |
+| Version | 0.3 |
+| Status | Released (`v0.2.2`, run 48831362353); page 1.1 published |
 | Session | ESR-0063 |
 | Work Package | WP6 (added to the plan at the Programme Sponsor's direction) |
 | Risk class | Standard (version, release workflow, public page text). Copilot before and after commit; Antigravity when its weekly quota allows (see Section 6). |
@@ -58,6 +58,7 @@ Put ESR-0063's Child-safety work into households: WP2 and WP2b (a PIN reset the 
 
 Antigravity's Gemini allowance has a weekly limit (about 41% left on 11 December, then largely used by that day's reviews). The Programme Sponsor is asked whether this release, whose product changes were all reviewed by both reviewers already, proceeds on Copilot's review with Antigravity's after the weekly reset.
 
+
 ---
 
 # 6A. Review Record
@@ -73,9 +74,21 @@ Antigravity's Gemini allowance has a weekly limit (about 41% left on 11 December
 
 ---
 
-# 7. Version History
+# 7. Outcome
+
+- **Commit:** `66e6ccf`, approved 2026-12-11T16:27:42Z, `submit-response` accepted 16:33:18Z. Copilot post-commit review: **Pass**, no findings.
+- **CI** on `66e6ccf`: run 48827075628 **success** (the allowed-to-fail WebKit job: the known five microphone tests only).
+- **Release:** tag `v0.2.2` pushed by the Programme Sponsor; release run 48831362353 **success** (`release`, `release-macos`), the voice round trip included. Published: `JARVIS.Guardian.Shell_0.2.2_x64-setup.exe` and `JARVIS.Guardian.Shell_0.2.2_aarch64.dmg`, each with its `.sha256`. R2 proven: the 3.0.4 pin works, no rollback needed.
+- **Page 1.1:** built from `66e6ccf` (11,578 bytes, SHA-256 `5fe50c8ca50041576c87f68b405c682756a3f3c7d5e25b18a7b532c5cadac094`); committed to the page repository as `30ccd44` and pushed by the Programme Sponsor; the served page checked identical to that hash, 11 December 2026.
+- **L4 done, 16 December 2026:** the Programme Sponsor installed 0.2.2 on the PC (profile database migrated to schema 7), ran the Windows PIN reset from the real install folder and set a new PIN. Settings, PIN history shows both lines; the database confirms `pinReset` at 12:13:58 and `pinSet` at 12:14:50, the second marked as set after a reset. The PIN prompt shows the reset as well (reported by the Programme Sponsor). Found there: the PIN forms have no styling (EBG-0201, Low).
+- **`v0.2.0` and `v0.2.1` marked superseded** on GitHub by `v0.2.2`, at the Programme Sponsor's direction, 16 December 2026 (carried from ESR-0062).
+- **Antigravity post-commit review: Pass**, 16 December 2026; no follow-up release needed. Low L1: the user guide's Section 1 still names the `0.2.1` installer files (to ESR-0063 WP5). Low L2: "stops the tricks published so far" slightly overstates the long-dilution result, 3 of 20 (soften at the page's next edit, EBG-0200). Three Info items accepted.
+---
+
+# 8. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.3 | 16 December 2026 | Claude Engineering Implementer | Outcome recorded (Section 7): released and page 1.1 published, 11 December; 0.2.2 installed on the PC and the PIN reset proven there (L4), `v0.2.0` and `v0.2.1` marked superseded, Antigravity post-commit Pass, 16 December. |
 | 0.2 | 11 December 2026 | Claude Engineering Implementer | Copilot implementation review Pass; its Low L1 fixed ("always" overclaimed: "for 12 months"). |
 | 0.1 | 11 December 2026 | Claude Engineering Implementer | Built at the Programme Sponsor's direction: version 0.2.2, the release action 3.0.4 pinned to its commit with a rollback, the page 1.1 text, the page build recovered into the repository and proven byte for byte, two post-commit Lows. |

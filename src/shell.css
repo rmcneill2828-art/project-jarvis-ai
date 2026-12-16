@@ -459,13 +459,15 @@
   margin-top: var(--space-2);
 }
 
-.claude-key-form {
+.claude-key-form,
+.pin-form {
   display: grid;
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
 
-.claude-key-form input {
+.claude-key-form input,
+.pin-form input {
   min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--line);

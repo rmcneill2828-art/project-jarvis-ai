@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
+import time
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -90,14 +93,33 @@ def test_launcher_instruction_is_shell_safe():
     assert ".aiems-exchange/reviews/ESR-0061-WP1c-20261006T100000Z-prompt.md" in instruction
 
 
-def test_build_command_for_antigravity_uses_a_gemini_model_never_claude():
-    command = run_reviewer.build_command("antigravity", "Read the file x", None)
+@pytest.mark.parametrize("level", sorted(run_reviewer.ANTIGRAVITY_MODELS))
+def test_build_command_for_antigravity_uses_a_gemini_model_never_claude(level):
+    command = run_reviewer.build_command("antigravity", "Read the file x", None, level)
     model = command[command.index("--model") + 1]
-    assert model.startswith("gemini-")
+    assert model.startswith("gemini-") and model.endswith(f"-{level}")
     # Never a Claude model, and never an orchestrator, whose routing to other
     # models is not known (EIP-ESR0063-001 C1b).
     assert not any(word in model for word in ("claude", "opus", "sonnet", "orchestrator"))
     assert "-c" not in command
+
+
+def test_antigravity_reviews_at_medium_unless_told_otherwise():
+    command = run_reviewer.build_command("antigravity", "Read the file x", None)
+    assert command[command.index("--model") + 1] == run_reviewer.ANTIGRAVITY_MODELS["medium"]
+
+
+@pytest.mark.parametrize("arguments", [["--level", "claude-opus-5-5"], ["--level", "max"], ["--model", "x"]])
+def test_the_level_is_a_closed_choice(arguments):
+    with pytest.raises(SystemExit) as stopped:
+        run_reviewer.main(["--tool", "antigravity", "--session", "S", "--wp", "W", "--prompt-file", "x", *arguments])
+    assert stopped.value.code == 2
+
+
+def test_the_level_is_refused_for_copilot():
+    with pytest.raises(SystemExit) as stopped:
+        run_reviewer.main(["--tool", "copilot", "--session", "S", "--wp", "W", "--prompt-file", "x", "--level", "high"])
+    assert stopped.value.code == 2
 
 
 def test_build_command_resume_continues_the_conversation():
@@ -118,7 +140,7 @@ def test_compose_prompt_appends_tool_rules_and_the_verdict_command():
     assert "return-findings ESR-0061 WP1c" in text
 
 
-def _patch_run(monkeypatch, tmp_path, output: str, transcript: str | None = None):
+def _patch_run(monkeypatch, tmp_path, output: str, transcript: str | None = None, stderr: str = "", timeout=None):
     monkeypatch.setattr(run_reviewer, "REVIEWS_DIR", tmp_path / ".aiems-exchange/reviews")
     monkeypatch.setattr(run_reviewer, "TRANSCRIPT_DIR", tmp_path / ".aiems-exchange/transcript")
     monkeypatch.setattr(run_reviewer, "REPO_ROOT", tmp_path)
@@ -131,8 +153,11 @@ def _patch_run(monkeypatch, tmp_path, output: str, transcript: str | None = None
         if transcript is not None:
             tdir = tmp_path / ".aiems-exchange/transcript"
             tdir.mkdir(parents=True, exist_ok=True)
-            (tdir / "ESR-0061-WP1c.md").write_text(transcript, encoding="utf-8")
-        return subprocess.CompletedProcess(command, 0, stdout=output, stderr="")
+            with (tdir / "ESR-0061-WP1c.md").open("a", encoding="utf-8") as handle:
+                handle.write(transcript)
+        if timeout is not None:
+            raise subprocess.TimeoutExpired(command, 1, output=timeout[0], stderr=timeout[1])
+        return subprocess.CompletedProcess(command, 0, stdout=output, stderr=stderr)
 
     monkeypatch.setattr(run_reviewer.subprocess, "run", fake_run)
     return calls
@@ -174,13 +199,128 @@ def test_run_review_reports_a_missing_verdict(monkeypatch, tmp_path):
     assert run_reviewer.run_review("antigravity", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_NO_VERDICT
 
 
-def test_reviewer_entries_ignore_entries_older_than_the_run(monkeypatch, tmp_path):
+# Real output, 8 December 2026 (EBG-0196; the error id removed).
+ANTIGRAVITY_QUOTA_OUTPUT = (
+    "error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 4h9m50s.\n"
+    'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached.",'
+    '"status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true}\n'
+)
+
+
+@pytest.mark.parametrize(
+    ("stdout", "stderr"),
+    [
+        (ANTIGRAVITY_QUOTA_OUTPUT, ""),
+        ("", ANTIGRAVITY_QUOTA_OUTPUT),
+        (ANTIGRAVITY_QUOTA_OUTPUT, "warning: something else"),  # both streams are searched
+        ('{"status":"RESOURCE_EXHAUSTED"}', ""),  # either phrase alone is enough
+        ("Individual quota reached.", ""),
+    ],
+)
+def test_run_review_detects_antigravity_quota(monkeypatch, tmp_path, stdout, stderr):
+    _patch_run(monkeypatch, tmp_path, stdout, stderr=stderr)
+    assert run_reviewer.run_review("antigravity", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_QUOTA
+
+
+@pytest.mark.parametrize("tool", ["copilot", "antigravity"])
+def test_a_review_that_quotes_failure_phrases_is_still_a_success(monkeypatch, tmp_path, capsys, tool):
+    """EBG-0196: reviews of this very script were reported as quota failures."""
+
+    quoted = "It checks for exceeded your monthly quota, RESOURCE_EXHAUSTED and auto-denied."
+    _patch_run(monkeypatch, tmp_path, quoted, transcript=_reviewer_block("Verdict: Pass."))
+    assert run_reviewer.run_review(tool, "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_OK
+    out = capsys.readouterr().out
+    assert f"Verdict recorded by {tool}" in out and "Warning" not in out
+
+
+def test_a_refusal_after_the_verdict_is_a_warning(monkeypatch, tmp_path, capsys):
+    refusal = "jetski: no output produced - ... so it was auto-denied."
+    _patch_run(monkeypatch, tmp_path, refusal, transcript=_reviewer_block("Verdict: Pass."))
+    assert run_reviewer.run_review("antigravity", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_OK
+    assert "Warning: antigravity recorded a verdict but was then stopped" in capsys.readouterr().out
+
+
+def test_an_earlier_verdict_in_the_same_second_is_not_claimed(monkeypatch, tmp_path):
+    _patch_run(monkeypatch, tmp_path, "done", transcript=_reviewer_block("Verdict: Pass."))
+    assert run_reviewer.run_review("copilot", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_OK
+    _patch_run(monkeypatch, tmp_path, ANTIGRAVITY_QUOTA_OUTPUT)
+    assert run_reviewer.run_review("antigravity", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_QUOTA
+
+
+def test_only_the_header_names_the_sender(monkeypatch, tmp_path):
     monkeypatch.setattr(run_reviewer, "TRANSCRIPT_DIR", tmp_path)
     (tmp_path / "ESR-0061-WP1c.md").write_text(
-        "\n===\nsender: reviewer\ntimestamp: 2026-10-06T08:00:00Z\n---\nOld verdict.\n", encoding="utf-8"
+        "\n===\nsender: claude\n---\nlooks for\nsender: reviewer\n"
+        "\n===\nsender: reviewer\n---\nVerdict: Pass.\n",
+        encoding="utf-8",
     )
-    since = datetime(2026, 10, 6, 9, 0, tzinfo=UTC)
-    assert run_reviewer.reviewer_entries_since("ESR-0061", "WP1c", since) == []
+    assert run_reviewer.reviewer_entries("ESR-0061", "WP1c") == ["Verdict: Pass."]
+
+
+@pytest.mark.parametrize("partial", [(None, None), (b"partial \xff", None), ("partial", b"x")])
+def test_a_timeout_is_reported_not_raised(monkeypatch, tmp_path, capsys, partial):
+    _patch_run(monkeypatch, tmp_path, "", timeout=partial)
+    assert run_reviewer.run_review("antigravity", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_NO_VERDICT
+    assert "past the time limit" in capsys.readouterr().out
+
+
+def test_a_verdict_recorded_just_before_a_timeout_counts(monkeypatch, tmp_path, capsys):
+    _patch_run(monkeypatch, tmp_path, "", transcript=_reviewer_block("Verdict: Pass."), timeout=(None, None))
+    assert run_reviewer.run_review("antigravity", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_OK
+    assert "Warning" in capsys.readouterr().out
+
+
+def test_a_second_run_is_refused_while_one_is_in_progress(monkeypatch, tmp_path, capsys):
+    calls = _patch_run(monkeypatch, tmp_path, "done", transcript=_reviewer_block("Verdict: Pass."))
+    with run_reviewer.reviewer_lock():
+        result = run_reviewer.run_review("copilot", "ESR-0061", "WP1c", "Review.", None)
+    assert result == run_reviewer.EXIT_USAGE and calls == []
+    assert "in progress" in capsys.readouterr().out
+    # Released afterwards.
+    assert run_reviewer.run_review("copilot", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_OK
+
+
+def test_a_killed_run_leaves_no_lock_behind(monkeypatch, tmp_path):
+    _patch_run(monkeypatch, tmp_path, "")
+    code = (
+        "import pathlib, sys, time\n"
+        "from scripts import run_reviewer\n"
+        "run_reviewer.REVIEWS_DIR = pathlib.Path(sys.argv[1])\n"
+        "with run_reviewer.reviewer_lock():\n"
+        "    print('held', flush=True)\n"
+        "    time.sleep(60)\n"
+    )
+    root = Path(__file__).resolve().parents[2]
+    holder = subprocess.Popen(
+        [sys.executable, "-c", code, str(run_reviewer.REVIEWS_DIR)], cwd=root, stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        with pytest.raises(run_reviewer.ReviewerBusyError), run_reviewer.reviewer_lock():
+            pass
+    finally:
+        holder.kill()
+        holder.wait()
+        holder.stdout.close()
+    # Windows releases a killed process's lock a moment after it ends.
+    deadline = time.monotonic() + 10
+    while True:
+        try:
+            with run_reviewer.reviewer_lock():
+                break
+        except run_reviewer.ReviewerBusyError:
+            assert time.monotonic() < deadline, "the lock outlived the process that held it"
+            time.sleep(0.05)
+
+
+def test_two_runs_never_share_a_file_name(monkeypatch, tmp_path):
+    """EBG-0170: names had only the second, so two quick runs overwrote each other."""
+
+    _patch_run(monkeypatch, tmp_path, "done")
+    for tool in ("copilot", "antigravity", "copilot"):
+        run_reviewer.run_review(tool, "ESR-0061", "WP1c", "Review.", None)
+    names = [p.name for p in run_reviewer.REVIEWS_DIR.glob("*-output.txt")]
+    assert len(names) == 3 and sum("-copilot-" in name for name in names) == 2
 
 
 def test_install_settings_merges_without_removing_or_denying(monkeypatch, tmp_path):

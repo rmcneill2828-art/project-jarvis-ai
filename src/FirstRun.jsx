@@ -218,6 +218,7 @@ export function FirstRun({
   pullFinished,
   useWhenDoneRef,
   onPullFinishedHandled,
+  onKeyChanged,
 }) {
   // Starts at the profile step when there is none, else at the next step; moved
   // forward by the buttons and by the profile being created.
@@ -268,7 +269,7 @@ export function FirstRun({
               decide.
             </p>
             <PrivacyNotice />
-            <ClaudeKeySection />
+            <ClaudeKeySection onKeyChanged={onKeyChanged} />
             <div className="settings-actions">
               <button type="button" onClick={() => setStep(4)}>
                 Continue
