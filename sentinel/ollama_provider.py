@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 
-from sentinel.endpoints import require_http_endpoint
+from sentinel.endpoints import open_url, require_http_endpoint
 from sentinel.provider_config import ProviderConfiguration, RetryPolicy
 from sentinel.providers import (
     TRANSIENT_HTTP_STATUSES,
@@ -30,7 +30,10 @@ from sentinel.providers import (
 
 Transport = Callable[[str, bytes, dict[str, str], float], bytes]
 
-DEFAULT_ENDPOINT = "http://localhost:11434"
+# The address, not `localhost` (ESR-0063 WP7, EBG-0204): on Windows each
+# connection to `localhost` lost about a second trying IPv6 first, while Ollama
+# listens on IPv4 only.
+DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
 
 # EBG-0109 Finding 1: reasoning-capable models (e.g. qwen3.5) default to a very
 # large context window and an internal "thinking" pass when neither is bounded,
@@ -43,7 +46,7 @@ DEFAULT_NUM_CTX = 4096
 
 def _default_transport(url: str, body: bytes, headers: dict[str, str], timeout_seconds: float) -> bytes:
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+    with open_url(request, timeout_seconds) as response:
         return response.read()
 
 

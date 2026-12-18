@@ -6,13 +6,15 @@ as a process-group leader, with ``JARVIS_HOST_PID`` set - and checks, with the
 real binary:
 
 1. a ``platform.status`` request gets a real answer;
-2. a graceful stop (stdin closed) ends the whole tree and leaves no ``_MEI*``
-   directory behind;
+2. a graceful stop (stdin closed) ends the whole tree **within the app's
+   3-second closing limit** and leaves no ``_MEI*`` directory behind (ESR-0063
+   WP7, EIP-ESR0063-007 F7: the one-file clean-up must fit inside the limit,
+   or the app's forced stop would leave the unpacked files);
 3. a force-killed host (the orphan case) ends the busy backend's whole tree
    through the watchdog, again leaving no ``_MEI*`` directory;
 4. a group kill (what the host's ``ProcessTree::terminate`` does) ends the tree.
 
-Exit code 0 only if every check passes. POSIX only. All state is isolated in a
+Each step prints how long it took. Exit code 0 only if every check passes. POSIX only. All state is isolated in a
 temporary directory.
 
     python scripts/smoke_unix_sidecar.py [--sidecar PATH] [--expect-tree]
@@ -40,6 +42,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 BINARIES = REPO_ROOT / "src-tauri" / "binaries"
 STARTUP_TIMEOUT = 90.0
 EXIT_TIMEOUT = 20.0
+# The app's `BACKEND_SHUTDOWN_GRACE` (src-tauri/src/lib.rs): a graceful stop
+# that takes longer is forced. Not to be raised to make this pass (F7).
+GRACEFUL_LIMIT = 3.0
 
 
 class SmokeError(Exception):
@@ -72,6 +77,12 @@ def group_size(pgid: int) -> int | None:
         return None
     result = subprocess.run(["pgrep", "-g", str(pgid)], capture_output=True, text=True, check=False)
     return len([line for line in result.stdout.split() if line.strip()])
+
+
+def timed_wait_group_gone(proc: subprocess.Popen, timeout: float) -> tuple[bool, float]:
+    started = time.monotonic()
+    gone = wait_group_gone(proc, timeout)
+    return gone, time.monotonic() - started
 
 
 def wait_group_gone(proc: subprocess.Popen, timeout: float) -> bool:
@@ -153,8 +164,9 @@ def run(sidecar: Path, expect_tree: bool) -> None:
         host = subprocess.Popen(["sleep", "300"])
         backend = Backend(sidecar, root / "graceful", host.pid)
         try:
+            started = time.monotonic()
             reply = backend.request("platform.status")
-            check("platform.status answered", "result" in reply, json.dumps(reply)[:120])
+            check("platform.status answered", "result" in reply, f"{time.monotonic() - started:.1f}s " + json.dumps(reply)[:120])
             size = group_size(backend.proc.pid)
             if expect_tree:
                 check("backend is a tree of at least two processes", size is not None and size >= 2, f"{size}")
@@ -162,7 +174,13 @@ def run(sidecar: Path, expect_tree: bool) -> None:
                 print(f"[info] group size {size}")
             assert backend.proc.stdin is not None
             backend.proc.stdin.close()
-            check("graceful stop ends the whole tree", wait_group_gone(backend.proc, EXIT_TIMEOUT))
+            gone, elapsed = timed_wait_group_gone(backend.proc, EXIT_TIMEOUT)
+            check("graceful stop ends the whole tree", gone, f"{elapsed:.2f}s")
+            check(
+                f"graceful stop is within the app's {GRACEFUL_LIMIT:.0f}s closing limit",
+                elapsed <= GRACEFUL_LIMIT,
+                f"{elapsed:.2f}s",
+            )
             check("graceful stop leaves no _MEI directory", not leftover_extraction_dirs(backend.tmp), str(leftover_extraction_dirs(backend.tmp)))
         finally:
             backend.cleanup()
@@ -179,7 +197,8 @@ def run(sidecar: Path, expect_tree: bool) -> None:
             check("backend is alive before its host is killed", backend.proc.poll() is None and group_has_members(backend.proc.pid))
             host.kill()
             host.wait()
-            check("orphaned backend ends its whole tree", wait_group_gone(backend.proc, EXIT_TIMEOUT))
+            gone, elapsed = timed_wait_group_gone(backend.proc, EXIT_TIMEOUT)
+            check("orphaned backend ends its whole tree", gone, f"{elapsed:.2f}s")
             check("orphaned backend leaves no _MEI directory", not leftover_extraction_dirs(backend.tmp), str(leftover_extraction_dirs(backend.tmp)))
         finally:
             backend.cleanup()
@@ -194,7 +213,8 @@ def run(sidecar: Path, expect_tree: bool) -> None:
             backend.request("platform.status")
             check("backend is alive before the group kill", backend.proc.poll() is None and group_has_members(backend.proc.pid))
             os.killpg(backend.proc.pid, signal.SIGKILL)
-            check("group kill ends the whole tree", wait_group_gone(backend.proc, EXIT_TIMEOUT))
+            gone, elapsed = timed_wait_group_gone(backend.proc, EXIT_TIMEOUT)
+            check("group kill ends the whole tree", gone, f"{elapsed:.2f}s")
         finally:
             backend.cleanup()
             host.kill()

@@ -248,6 +248,8 @@ def test_a_local_failure_never_reaches_a_cloud_service(tmp_path, monkeypatch):
         raise urllib.error.URLError("connection refused")
 
     monkeypatch.setattr("urllib.request.urlopen", _fake_urlopen)
+    # Requests to this computer bypass proxies through their own opener (ESR-0063 WP7).
+    monkeypatch.setattr("sentinel.endpoints._DIRECT_OPENER.open", _fake_urlopen)
     monkeypatch.setenv("ANTHROPIC_API_KEY", _TEST_KEY)
     runtime = build_default_runtime(
         environ=_runtime_env(

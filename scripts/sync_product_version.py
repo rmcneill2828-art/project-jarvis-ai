@@ -11,10 +11,10 @@ tool's file format.
 
 Usage:
     python scripts/sync_product_version.py <NEW_VERSION>
-        Updates VERSION and propagates it into all four build files.
+        Updates VERSION and propagates it into all the build files.
 
     python scripts/sync_product_version.py --check
-        Verifies VERSION and all four build files already agree; writes
+        Verifies VERSION and all the build files already agree; writes
         nothing. Used as a CI gate (EIP-ESR0032-003 Section 5 item 3).
 
 This is mechanical only, matching `scripts/bump_version.py`'s own
@@ -35,12 +35,16 @@ VERSION_FILE = REPO_ROOT / "VERSION"
 
 VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
 
-# (path relative to REPO_ROOT, pattern with the version value in group 2)
-TARGETS: list[tuple[str, re.Pattern[str]]] = [
-    ("pyproject.toml", re.compile(r'(?m)^(version = ")([^"]+)(")$')),
-    ("package.json", re.compile(r'(?m)^(  "version": ")([^"]+)(",)$')),
-    ("src-tauri/Cargo.toml", re.compile(r'(?m)^(version = ")([^"]+)(")$')),
-    ("src-tauri/tauri.conf.json", re.compile(r'(?m)^(  "version": ")([^"]+)(",)$')),
+# (path relative to REPO_ROOT, pattern with the version value in group 2,
+#  how many times the version must appear in that file)
+TARGETS: list[tuple[str, re.Pattern[str], int]] = [
+    ("pyproject.toml", re.compile(r'(?m)^(version = ")([^"]+)(")$'), 1),
+    ("package.json", re.compile(r'(?m)^(  "version": ")([^"]+)(",)$'), 1),
+    ("src-tauri/Cargo.toml", re.compile(r'(?m)^(version = ")([^"]+)(")$'), 1),
+    ("src-tauri/tauri.conf.json", re.compile(r'(?m)^(  "version": ")([^"]+)(",)$'), 1),
+    # The Windows backend's folder is named for the version (ESR-0063 WP7,
+    # EIP-ESR0063-007 F2): its source and its installed name.
+    ("src-tauri/tauri.windows.conf.json", re.compile(r'(_internal-)([^/"]+)(/)'), 2),
 ]
 
 
@@ -61,15 +65,19 @@ def _current_version() -> str | None:
     return text or None
 
 
-def _find_version(relative: str, pattern: re.Pattern[str]) -> str:
+def _find_versions(relative: str, pattern: re.Pattern[str], expected: int) -> list[str]:
     path = REPO_ROOT / relative
     if not path.exists():
         raise VersionSyncError(f"{relative} does not exist.")
     text = path.read_text(encoding="utf-8")
-    match = pattern.search(text)
-    if match is None:
+    found = [match.group(2) for match in pattern.finditer(text)]
+    if not found:
         raise VersionSyncError(f"Could not find a version field in {relative} - refusing to guess.")
-    return match.group(2)
+    if len(found) != expected:
+        raise VersionSyncError(
+            f"Expected {expected} version field(s) in {relative}, found {len(found)} - refusing to guess."
+        )
+    return found
 
 
 def plan_sync(new_version: str) -> list[PlannedEdit]:
@@ -81,12 +89,12 @@ def plan_sync(new_version: str) -> list[PlannedEdit]:
 
     edits = [PlannedEdit(path=VERSION_FILE, text=new_version + "\n")]
 
-    for relative, pattern in TARGETS:
-        _find_version(relative, pattern)  # raises if missing/unparseable
+    for relative, pattern, expected in TARGETS:
+        _find_versions(relative, pattern, expected)  # raises if missing/unparseable
         path = REPO_ROOT / relative
         text = path.read_text(encoding="utf-8")
-        updated, count = pattern.subn(rf"\g<1>{new_version}\g<3>", text, count=1)
-        if count != 1:
+        updated, count = pattern.subn(rf"\g<1>{new_version}\g<3>", text)
+        if count != expected:
             raise VersionSyncError(f"Could not update version field in {relative}.")
         edits.append(PlannedEdit(path=path, text=updated))
 
@@ -95,21 +103,22 @@ def plan_sync(new_version: str) -> list[PlannedEdit]:
 
 def check_synced() -> list[str]:
     """Return a list of human-readable mismatch descriptions - empty if all
-    four build files agree with VERSION."""
+    the build files agree with VERSION."""
 
     current = _current_version()
     if current is None:
         return ["VERSION file is missing or empty."]
 
     mismatches = []
-    for relative, pattern in TARGETS:
+    for relative, pattern, expected in TARGETS:
         try:
-            found = _find_version(relative, pattern)
+            found = _find_versions(relative, pattern, expected)
         except VersionSyncError as exc:
             mismatches.append(str(exc))
             continue
-        if found != current:
-            mismatches.append(f"{relative} is at {found}, VERSION is {current}.")
+        for version in found:
+            if version != current:
+                mismatches.append(f"{relative} is at {version}, VERSION is {current}.")
 
     return mismatches
 

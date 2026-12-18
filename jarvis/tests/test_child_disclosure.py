@@ -18,6 +18,8 @@ from jarvis.tools import add_administrator as tool
 def network(monkeypatch):
     fake = _ConsentNetwork()
     monkeypatch.setattr("urllib.request.urlopen", fake.urlopen)
+    # Requests to this computer bypass proxies through their own opener (ESR-0063 WP7).
+    monkeypatch.setattr("sentinel.endpoints._DIRECT_OPENER.open", fake.urlopen)
     return fake
 
 

@@ -6,6 +6,14 @@ for why it is separate from ``jarvis.app.main()``) and places the
 result at the path Tauri's ``bundle.externalBin`` sidecar convention
 expects: ``src-tauri/binaries/<name>-<target-triple>.exe``.
 
+On Windows the backend is a PyInstaller *folder* build (ESR-0063 WP7,
+EBG-0202): the program plus a folder of its files named for the version,
+``src-tauri/binaries/_internal-<version>/``, which
+``src-tauri/tauri.windows.conf.json`` installs beside it. A one-file build
+unpacks about 305 MB to the temporary folder at every start and could not
+clean it up within the app's 3-second closing limit. macOS and Linux stay
+one-file (EIP-ESR0063-007 D-2).
+
 The target triple is read from ``rustc -vV`` by default (this
 machine's host triple) rather than hardcoded, since a build produced
 for one triple will not run as a sidecar on another.
@@ -27,6 +35,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ENTRY_SCRIPT = REPO_ROOT / "scripts" / "jarvis_backend_entry.py"
 SIDECAR_NAME = "jarvis-backend"
 OUTPUT_DIR = REPO_ROOT / "src-tauri" / "binaries"
+VERSION_FILE = REPO_ROOT / "VERSION"
+CONTENTS_PREFIX = "_internal"
 
 
 class BuildError(Exception):
@@ -78,6 +88,38 @@ VOICE_PACKAGING = (
     ),
 )
 
+def is_windows_target(target_triple: str) -> bool:
+    return "windows" in target_triple
+
+
+def contents_directory_name() -> str:
+    """The Windows build's folder name, ``_internal-<version>`` (EIP-ESR0063-007 F1).
+
+    Named for the version so that two installed versions never share files:
+    an upgrade interrupted part way leaves the old program and its own folder
+    working, and the installer removes other versions' folders afterwards.
+    """
+
+    try:
+        version = VERSION_FILE.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise BuildError(f"Could not read {VERSION_FILE}: {exc}") from exc
+    if not version:
+        raise BuildError(f"{VERSION_FILE} is empty.")
+    return f"{CONTENTS_PREFIX}-{version}"
+
+
+def _clear_previous_output(target_path: Path) -> None:
+    """Remove this script's earlier output, so nothing stale is bundled."""
+
+    if target_path.exists():
+        target_path.unlink()
+    if OUTPUT_DIR.is_dir():
+        for entry in OUTPUT_DIR.iterdir():
+            if entry.name.startswith(CONTENTS_PREFIX) and entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry)
+
+
 def build_sidecar(target_triple: str, work_dir: Path) -> Path:
     """Run PyInstaller, returning the path to the produced sidecar executable.
 
@@ -93,7 +135,9 @@ def build_sidecar(target_triple: str, work_dir: Path) -> Path:
     if not ENTRY_SCRIPT.exists():
         raise BuildError(f"Entry script not found: {ENTRY_SCRIPT}")
 
-    exe_suffix = ".exe" if "windows" in target_triple else ""
+    windows = is_windows_target(target_triple)
+    exe_suffix = ".exe" if windows else ""
+    contents_dir = contents_directory_name() if windows else None
 
     dist_dir = work_dir / "dist"
     build_dir = work_dir / "build"
@@ -103,7 +147,7 @@ def build_sidecar(target_triple: str, work_dir: Path) -> Path:
         sys.executable,
         "-m",
         "PyInstaller",
-        "--onefile",
+        *(("--onedir", "--contents-directory", contents_dir) if windows else ("--onefile",)),
         "--name",
         SIDECAR_NAME,
         "--distpath",
@@ -123,7 +167,7 @@ def build_sidecar(target_triple: str, work_dir: Path) -> Path:
         *VOICE_PACKAGING,
         str(ENTRY_SCRIPT),
     ]
-    if "windows" in target_triple:
+    if windows:
         # Imported by name by keyring's Windows backend; absent on macOS.
         command[-1:-1] = ["--hidden-import", "win32ctypes.core"]
 
@@ -131,12 +175,19 @@ def build_sidecar(target_triple: str, work_dir: Path) -> Path:
     if result.returncode != 0:
         raise BuildError(f"PyInstaller exited with code {result.returncode}.")
 
-    built_exe = dist_dir / f"{SIDECAR_NAME}{exe_suffix}"
+    built_root = dist_dir / SIDECAR_NAME if windows else dist_dir
+    built_exe = built_root / f"{SIDECAR_NAME}{exe_suffix}"
     if not built_exe.exists():
         raise BuildError(f"PyInstaller reported success but {built_exe} does not exist.")
+    built_contents = built_root / contents_dir if contents_dir else None
+    if built_contents is not None and not built_contents.is_dir():
+        raise BuildError(f"PyInstaller reported success but {built_contents} does not exist.")
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     target_path = OUTPUT_DIR / f"{SIDECAR_NAME}-{target_triple}{exe_suffix}"
+    _clear_previous_output(target_path)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    if built_contents is not None:
+        shutil.copytree(built_contents, OUTPUT_DIR / contents_dir)
     # shutil.copy (not copyfile) preserves the source file's permission bits -
     # PyInstaller's own output is already executable, and copyfile alone
     # would silently drop that bit on Linux/macOS, breaking Tauri's sidecar

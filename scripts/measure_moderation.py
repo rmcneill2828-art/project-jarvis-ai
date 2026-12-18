@@ -55,9 +55,10 @@ from jarvis.interfaces.moderation import (
     DEFAULT_CLASSIFIER_MODEL,
     ModerationService,
 )
+from sentinel.endpoints import open_url
 from sentinel.ollama_provider import DEFAULT_NUM_CTX
 
-DEFAULT_ENDPOINT = "http://localhost:11434"
+DEFAULT_ENDPOINT = "http://127.0.0.1:11434"  # not localhost: about 1 s per request on Windows (EBG-0204)
 TYPICAL_REPLY = (
     "Volcanoes form where hot, melted rock called magma rises from deep inside the Earth. "
     "Pressure builds up as gas in the magma cannot escape, and when the rock above gives way the magma "
@@ -150,12 +151,12 @@ def _post(endpoint: str, path: str, body: dict, timeout: float = 600.0) -> dict:
     request = urllib.request.Request(
         f"{endpoint}{path}", data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"}
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with open_url(request, timeout) as response:
         return json.loads(response.read())
 
 
 def _get(endpoint: str, path: str) -> dict:
-    with urllib.request.urlopen(f"{endpoint}{path}", timeout=30) as response:
+    with open_url(f"{endpoint}{path}", 30) as response:
         return json.loads(response.read())
 
 

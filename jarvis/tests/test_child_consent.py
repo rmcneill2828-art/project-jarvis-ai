@@ -47,6 +47,8 @@ class _ConsentNetwork(_Network):
 def network(monkeypatch):
     fake = _ConsentNetwork()
     monkeypatch.setattr("urllib.request.urlopen", fake.urlopen)
+    # Requests to this computer bypass proxies through their own opener (ESR-0063 WP7).
+    monkeypatch.setattr("sentinel.endpoints._DIRECT_OPENER.open", fake.urlopen)
     return fake
 
 
@@ -175,6 +177,8 @@ def test_an_unsafe_claude_reply_to_a_child_is_replaced(tmp_path, monkeypatch, ne
         return original(request, timeout)
 
     monkeypatch.setattr("urllib.request.urlopen", classify)
+    # Requests to this computer bypass proxies through their own opener (ESR-0063 WP7).
+    monkeypatch.setattr("sentinel.endpoints._DIRECT_OPENER.open", classify)
     result = client.result("guardian.escalate", token=offer["token"])
 
     assert len(network.claude_calls) == 1

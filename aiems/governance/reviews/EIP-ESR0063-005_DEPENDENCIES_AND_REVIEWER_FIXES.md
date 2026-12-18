@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-005 |
 | Title | Engineering Implementation Package: WP5 Dependency Updates (EBG-0184) and Reviewer-Runner Fixes (EBG-0196, EBG-0170) |
-| Version | 0.5 |
-| Status | Design approved (D-1 to D-6 as recommended); built; implementation reviews Copilot Conditional Pass, fixed, and Antigravity Pass; awaiting the Programme Sponsor's approval |
+| Version | 0.6 |
+| Status | Design approved (D-1 to D-6 as recommended); built; approved and committed (`5c299f7`); CI green; post-commit reviews Copilot Pass and Antigravity Pass |
 | Session | ESR-0063 |
 | Work Package | WP5 |
 | Risk class | Standard for the low-risk updates; the shell plugin, `av` and the release action need care (Section 4.1). Both reviewers for the built result, because it touches the release workflow and the backend's start-up. |
@@ -198,10 +198,17 @@ Both ran through the fixed `run_reviewer.py`, the live run Section 7 asks for: e
 
 ---
 
+# 9C. Outcome (16 December 2026)
+
+Committed as `5c299f7` and pushed. **CI green**, both required macOS jobs included; the advisory WebKit job fails on the same five microphone tests as at `66e6ccf`. **Post-commit reviews: Copilot Pass, Antigravity Pass**; the one Low, these records still saying "awaiting approval", is fixed here. Dependabot pull requests closed: #42, #44, #46 and #50 by hand, naming the commit; #43, #47, #48, #54, #56 and #57 by Dependabot itself; #51 by Dependabot once the ignore rule landed, with the reason added. It has since opened #60 to #65 for newer versions: next batch.
+
+---
+
 # 10. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.6 | 16 December 2026 | Claude Engineering Implementer | Outcome (Section 9C): committed, CI green, both post-commit reviews Pass, pull requests closed. |
 | 0.5 | 16 December 2026 | Claude Engineering Implementer | Linux result; implementation reviews Copilot Conditional Pass and Antigravity Pass, dispositioned (Section 9B); EBG-0203 registered for the held updates. |
 | 0.4 | 16 December 2026 | Claude Engineering Implementer | Design approved; built; build record and three deviations (Section 9A); EBG-0202 found. |
 | 0.3 | 16 December 2026 | Claude Engineering Implementer | Antigravity design review Conditional Pass addressed: verdicts counted under an operating-system lock and both outputs searched (M1); the shell plugin checked where it is really used (M2); the reasoning level as a closed choice (M3); the voice self-check change dropped (L1). #41 shipped with 0.2.2. Four newer pull requests assessed (D-6); EBG-0199 and EBG-0201 proposed (D-5); the user guide's installer names. |

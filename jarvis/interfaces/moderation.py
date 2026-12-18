@@ -44,6 +44,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from jarvis.shared.safe_locations import checked_http_url
+from sentinel.endpoints import open_url
 
 DEFAULT_CLASSIFIER_MODEL = "llama-guard3:1b"
 CLASSIFIER_NUM_CTX = 4096
@@ -441,7 +442,8 @@ Transport = Callable[[str, bytes, float], bytes]
 
 def _default_transport(url: str, body: bytes, timeout_seconds: float) -> bytes:
     request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+    # Never through a proxy to this computer (ESR-0063 WP7, EBG-0204).
+    with open_url(request, timeout_seconds) as response:
         return response.read()
 
 

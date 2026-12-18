@@ -96,9 +96,11 @@ impl BackendHandle {
     /// 3. Force: terminate the job (every process in the tree), or without
     ///    one, the direct child alone - today's behaviour.
     ///
-    /// Previously `CommandChild::kill()` ended only PyInstaller's bootloader,
-    /// so a busy backend kept running beside its replacement, and a hung one
-    /// never ended. Blocks for at most the grace period plus a forced kill,
+    /// Previously `CommandChild::kill()` ended only PyInstaller's one-file
+    /// bootloader, so a busy backend kept running beside its replacement, and
+    /// a hung one never ended. (Since ESR-0063 WP7 the Windows backend is a
+    /// folder build and a single process; the job still covers anything it
+    /// starts.) Blocks for at most the grace period plus a forced kill,
     /// so callers must not hold the shared-state lock. Errors are swallowed:
     /// this runs during teardown, where there is no caller left to report to.
     fn shutdown(self, guard: ProcessGuard) {
@@ -116,7 +118,7 @@ impl BackendHandle {
                 if guard.is_empty() {
                     // Nothing to wait on or force with once the
                     // `CommandChild` is gone, so keep today's behaviour:
-                    // kill the bootloader, which also closes stdin.
+                    // kill the direct child, which also closes stdin.
                     let _ = child.kill();
                     return;
                 }
@@ -205,8 +207,8 @@ impl ProcessGuard {
     /// Waits until the backend has exited or `deadline` passes; returns
     /// whether it exited. With a job, "exited" means the whole tree is
     /// empty. Without one, it means the direct child has exited (for the
-    /// sidecar, PyInstaller's bootloader, which itself waits for the real
-    /// backend) - via the held handle, or `child_exited` on the dev path.
+    /// Windows sidecar, the backend itself since ESR-0063 WP7's folder build)
+    /// - via the held handle, or `child_exited` on the dev path.
     fn wait_until(&self, deadline: Instant, mut child_exited: impl FnMut() -> bool) -> bool {
         loop {
             let done = match (&self.tree, &self.process) {
@@ -256,8 +258,10 @@ impl ProcessGuard {
 /// Windows job objects and process handles (EBG-0154, EIP-ESR0060-002).
 ///
 /// A job created with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` takes every
-/// process the backend later starts - including PyInstaller's real
-/// interpreter - and the OS ends them all when the job handle closes. That
+/// process the backend later starts - up to 0.2.2, PyInstaller's real
+/// interpreter behind its one-file bootloader; since ESR-0063 WP7 the
+/// backend is one process - and the OS ends them all when the job handle
+/// closes. That
 /// also covers a killed or crashed host, since the OS closes its handles.
 #[cfg(windows)]
 mod process_tree {
@@ -1011,8 +1015,9 @@ fn spawn_sidecar_backend(
     let (receiver, child) = sidecar_command
         .spawn()
         .map_err(|e| format!("Failed to start JARVIS backend sidecar: {e}"))?;
-    // Immediately, so the job takes PyInstaller's real interpreter, which the
-    // bootloader starts only after unpacking its archive.
+    // Immediately, so the job takes anything the backend starts. (Up to 0.2.2
+    // that was PyInstaller's real interpreter, started by the one-file
+    // bootloader after unpacking; ESR-0063 WP7's folder build is one process.)
     let guard = ProcessGuard::attach(child.pid());
 
     let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
@@ -2302,14 +2307,12 @@ time.sleep(60)";
                     break;
                 }
             }
-            // The real interpreter must have been caught by the job despite
-            // the spawn-to-adopt gap (Section 4G): bootloader plus child.
+            // The backend must be in the job despite the spawn-to-adopt gap
+            // (Section 4G). Since ESR-0063 WP7 the Windows backend is a folder
+            // build, one process; a one-file build would show two here.
             let active = guard.tree.as_ref().unwrap().active_processes().unwrap();
             println!("processes in the job once the backend answered: {active}");
-            assert!(
-                active >= 2,
-                "PyInstaller's real interpreter escaped the job"
-            );
+            assert!(active >= 1, "the backend escaped the job");
 
             writeln!(stdin, r#"{{"jsonrpc":"2.0","id":2,"method":"guardian.converse","params":{{"message":"hello"}}}}"#).unwrap();
             stdin.flush().unwrap();

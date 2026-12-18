@@ -60,7 +60,12 @@ jobs:
       - name: Voice round trip on the built sidecar
         shell: bash
         run: src-tauri/binaries/jarvis-backend-* --voice-round-trip .voice-models
+      # ESR-0063 WP7 (EIP-ESR0063-007 F6): the folder-built backend, the
+      # clean-up of old leftovers and the installer itself, before publishing.
+      - run: python scripts/smoke_windows_packaged.py --part backend
+      - run: python scripts/smoke_windows_packaged.py --part cleanup
       - run: npm run tauri build
+      - run: python scripts/smoke_windows_packaged.py --part installer
       # Locates the exact installer Tauri just produced rather than a broad
       # glob - fails loudly if zero or more than one match, rather than
       # silently uploading a stale or ambiguous artifact (Codex review note).

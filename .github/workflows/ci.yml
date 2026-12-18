@@ -24,7 +24,8 @@ jobs:
       - run: pip install -e .[dev]
       - run: ruff check .
       # Fails if pyproject.toml/package.json/src-tauri/Cargo.toml/
-      # src-tauri/tauri.conf.json drift from VERSION (EIP-ESR0032-003).
+      # src-tauri/tauri.conf.json/src-tauri/tauri.windows.conf.json drift
+      # from VERSION (EIP-ESR0032-003; the last since ESR-0063 WP7).
       # No pre-existing drift to triage - blocking from introduction.
       - run: python scripts/sync_product_version.py --check
       - run: pytest -q
@@ -109,14 +110,24 @@ jobs:
   # above, so this runs them on Windows. Limited to pushes to main and manual
   # runs, not every pull request, because Windows runner minutes cost more
   # (Programme Sponsor decision, ESR-0060 WP2).
+  #
+  # ESR-0063 WP7 (EBG-0202, EIP-ESR0063-007 F6): the Windows backend is a
+  # folder build, so this job also proves it is one process that closes
+  # cleanly within the app's limit, that old one-file leftovers are cleared and
+  # nothing else is, and that the real installer installs, upgrades, refuses
+  # while the backend runs, and uninstalls leaving nothing.
   rust-windows:
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           toolchain: stable
+          components: clippy
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -128,7 +139,21 @@ jobs:
       - name: Voice self-check on the built sidecar
         shell: bash
         run: src-tauri/binaries/jarvis-backend-* --voice-self-check
+      - run: python scripts/smoke_windows_packaged.py --part backend
+      - run: python scripts/smoke_windows_packaged.py --part cleanup
+      # The Windows-only code compiles out of the Linux job's clippy.
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --tests -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      # The real packaged backend, busy with a reply, ended within the limit.
+      - name: Live packaged-backend shutdown test
+        shell: bash
+        run: |
+          # The test runs from src-tauri, so the path is relative to it.
+          JARVIS_LIVE_SIDECAR="$(cd src-tauri && ls binaries/jarvis-backend-*.exe)" \
+            cargo test --manifest-path src-tauri/Cargo.toml -- --ignored live_packaged_sidecar --nocapture
+      - run: npm ci
+      - run: npm run tauri build
+      - run: python scripts/smoke_windows_packaged.py --part installer
 
   # macOS (Apple Silicon) jobs (ESR-0061 WP2b, EBG-0162, EIP-ESR0061-002 Section
   # 6.5). Like rust-windows, limited to pushes to main and manual runs: macOS

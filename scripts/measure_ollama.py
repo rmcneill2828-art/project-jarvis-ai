@@ -24,8 +24,13 @@ import statistics
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
 import psutil
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from sentinel.endpoints import open_url
 
 PROMPT = (
     "You are JARVIS, a concise household assistant. In about 120 words, explain how a family of four can plan a "
@@ -38,12 +43,12 @@ def post(endpoint: str, path: str, body: dict, timeout: float = 600) -> dict:
     request = urllib.request.Request(
         f"{endpoint}{path}", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST"
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with open_url(request, timeout) as response:
         return json.loads(response.read())
 
 
 def get(endpoint: str, path: str) -> dict:
-    with urllib.request.urlopen(f"{endpoint}{path}", timeout=10) as response:
+    with open_url(f"{endpoint}{path}", 10) as response:
         return json.loads(response.read())
 
 
@@ -114,7 +119,7 @@ def measure(endpoint: str, model: str, guard: str | None, runs: int) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--endpoint", default="http://localhost:11434")
+    parser.add_argument("--endpoint", default="http://127.0.0.1:11434")  # not localhost (EBG-0204)
     parser.add_argument("--models", nargs="+", required=True)
     parser.add_argument("--guard", default=None, help="small safety model to co-load (stand-in for WP6's)")
     parser.add_argument("--runs", type=int, default=2)

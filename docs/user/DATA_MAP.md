@@ -1,6 +1,6 @@
 # JARVIS Data Map
 
-**Version 1.2, 8 December 2026, for JARVIS Guardian Shell 0.2.2.** Version 1.1 added the PIN history (`pin_history`); 1.2 the `checker_instructions` label.
+**Version 1.3, 18 December 2026, written for JARVIS Guardian Shell 0.2.3, the next release.** Version 1.1 added the PIN history (`pin_history`); 1.2 the `checker_instructions` label; 1.3 the Ollama address and the old temporary folders (Section 7).
 
 This is the full list of what JARVIS keeps, where it is kept, how long, how it is deleted, and whether it ever leaves the computer. The user guide, the parents' guide and the "Children and privacy" page are written from it. A test in the code (`jarvis/tests/test_data_map.py`) fails if a new table, added column, named file or folder, or `https://` address appears in the code without being named here; the test's own description lists what it does not scan.
 
@@ -83,7 +83,7 @@ An Administrator erases a profile under Settings, Your data.
 
 | Destination | When | What is sent |
 |---|---|---|
-| **Nowhere** | An ordinary question | Nothing. JARVIS answers with the local AI model through Ollama at `http://localhost:11434` (on the same computer). The safety checker also runs there. |
+| **Nowhere** | An ordinary question | Nothing. JARVIS answers with the local AI model through Ollama at `http://127.0.0.1:11434` (on the same computer, and never through a proxy). The safety checker also runs there. |
 | **Anthropic, `https://api.anthropic.com`** (the Claude API, model Claude Sonnet 5.5) | Only when JARVIS offers to ask Claude, a person allowed to use it **confirms that one question**, and the monthly allowance has room | The question; JARVIS's instructions to the model; **that profile's last six exchanges**, including ones answered on the computer, which may contain a name; the profile's notes **only if** sharing is on for that profile, and **never for a Child**. A Guest can never ask Claude; a Child only with an Administrator's consent and their own "I understand". |
 | Ollama's library, through Ollama | An Adult or Administrator downloads a local AI model | A download request. Nothing personal. |
 | `https://github.com` and `https://huggingface.co` | An Adult or Administrator downloads the voice | Download requests, marked `JARVIS-voice-setup`. Nothing personal. As with any download, the site sees the computer's internet address. |
@@ -98,3 +98,5 @@ An Administrator erases a profile under Settings, Your data.
 ## 7. Uninstalling
 
 Uninstalling JARVIS removes the app, not `~/.jarvis`. To remove everything: uninstall, then delete `~/.jarvis`, any exports and backups saved elsewhere, and the JARVIS entry in Credential Manager or Keychain Access. Ollama and its models are removed with Ollama.
+
+**Old temporary folders (Windows):** up to version 0.2.2, closing JARVIS could leave a copy of its program files, up to about 300 MB, in the Windows temporary folder, in a folder named `_MEI` followed by letters and digits. They hold no personal data. From 0.2.3, JARVIS deletes its own when it starts, once they are more than an hour old.

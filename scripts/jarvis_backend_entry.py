@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from jarvis.config import APP_CONFIG
+from jarvis.interfaces import leftover_cleanup
 from jarvis.interfaces.stdio_rpc import run as run_stdio_rpc
 from jarvis.interfaces.voice_self_check import round_trip as run_voice_round_trip
 from jarvis.interfaces.voice_self_check import run as run_voice_self_check
@@ -57,6 +58,9 @@ def main() -> None:
         level=APP_CONFIG.log_level,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    # ESR-0063 WP7 (EBG-0202): old one-file builds' unpacked folders, removed
+    # in the background on the packaged Windows backend only.
+    leftover_cleanup.start_in_background()
     run_stdio_rpc()
 
 

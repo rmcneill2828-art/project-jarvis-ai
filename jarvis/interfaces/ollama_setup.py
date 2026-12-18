@@ -44,11 +44,15 @@ import psutil
 from jarvis.config.ollama_models import BUDGET_RULES, CLASSIFIER, MODELS, BudgetRules, CatalogModel
 from jarvis.shared.errors import ClientFacingValueError
 from jarvis.shared.safe_locations import checked_http_url
+from sentinel.endpoints import open_url
 
 logger = logging.getLogger(__name__)
 
 GIB = 1024**3
-DEFAULT_ENDPOINT = "http://localhost:11434"
+# The address, not `localhost` (ESR-0063 WP7, EBG-0204): on Windows each
+# connection to `localhost` lost about a second trying IPv6 first, while Ollama
+# listens on IPv4 only. `JARVIS_OLLAMA_ENDPOINT` still overrides it.
+DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
 DOWNLOAD_PAGE_URL = "https://ollama.com/download"
 STATUS_TIMEOUT_SECONDS = 2.0
 # How long a download may sit silent before it is treated as stalled. Ollama
@@ -236,7 +240,8 @@ def install_steps(system: str) -> tuple[str, ...]:
 
 
 def _default_http_get(url: str, timeout_seconds: float) -> bytes:
-    with urllib.request.urlopen(url, timeout=timeout_seconds) as response:
+    # Never through a proxy to this computer (ESR-0063 WP7, EBG-0204).
+    with open_url(url, timeout_seconds) as response:
         return response.read()
 
 
@@ -326,7 +331,7 @@ class PullManager:
         endpoint: str,
         models: tuple[CatalogModel, ...],
         *,
-        opener: Callable[..., Any] = urllib.request.urlopen,
+        opener: Callable[..., Any] = open_url,
         clock: Callable[[], float] = time.monotonic,
         disk_free: Callable[[], int | None] = lambda: None,
         rules: BudgetRules = BUDGET_RULES,

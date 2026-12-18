@@ -21,12 +21,14 @@ import http.client
 import json
 import logging
 import threading
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
 
 from jarvis.interfaces.moderation import ModerationService
 from jarvis.shared.safe_locations import checked_http_url
+from sentinel.endpoints import open_url
 from sentinel.ollama_provider import DEFAULT_NUM_CTX
 
 logger = logging.getLogger(__name__)
@@ -35,6 +37,7 @@ KEEP_ALIVE_WHILE_RUNNING = -1
 # A cold load of a 4B model took about 70 s on the PC (ESR-0061); allow well over.
 LOAD_TIMEOUT_SECONDS = 240.0
 # Closing must fit the shell's 3-second grace before the backend is stopped.
+# The models are let go at the same time, within this overall (ESR-0063 WP7).
 UNLOAD_TIMEOUT_SECONDS = 1.0
 
 IDLE = "idle"
@@ -47,7 +50,8 @@ Transport = Callable[[str, bytes, float], bytes]
 
 def _default_transport(url: str, body: bytes, timeout_seconds: float) -> bytes:
     request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+    # Never through a proxy to this computer (ESR-0063 WP7, EBG-0204).
+    with open_url(request, timeout_seconds) as response:
         return response.read()
 
 
@@ -145,8 +149,22 @@ class ModelWarmup:
         except Exception as error:  # noqa: BLE001 - closing must not fail
             logger.info("The chosen model could not be read on closing (%s).", type(error).__name__)
         models = list(dict.fromkeys(model for model in candidates if model))
-        for model in models:
-            self._generate({"model": model, "keep_alive": 0}, UNLOAD_TIMEOUT_SECONDS)
+        # All at once, so closing waits about a second in all, not a second
+        # per model (ESR-0063 WP7, EIP-ESR0063-007 F5).
+        threads = [
+            threading.Thread(
+                target=self._generate,
+                args=({"model": model, "keep_alive": 0}, UNLOAD_TIMEOUT_SECONDS),
+                name="jarvis-model-unload",
+                daemon=True,
+            )
+            for model in models
+        ]
+        for thread in threads:
+            thread.start()
+        deadline = time.monotonic() + UNLOAD_TIMEOUT_SECONDS
+        for thread in threads:
+            thread.join(max(0.0, deadline - time.monotonic()))
 
 
 __all__ = ["FAILED", "IDLE", "LOADING", "READY", "ModelWarmup"]

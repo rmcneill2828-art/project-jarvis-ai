@@ -358,6 +358,8 @@ class _Body:
 def network(monkeypatch):
     fake = _Network()
     monkeypatch.setattr("urllib.request.urlopen", fake.urlopen)
+    # Requests to this computer bypass proxies through their own opener (ESR-0063 WP7).
+    monkeypatch.setattr("sentinel.endpoints._DIRECT_OPENER.open", fake.urlopen)
     return fake
 
 
