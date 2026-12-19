@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-007 |
 | Title | Engineering Implementation Package: WP7 Windows Backend Packaged as a Folder (EBG-0202) and Ollama Reached by Address (EBG-0204) |
-| Version | 0.6 |
-| Status | Design approved by the Programme Sponsor (18 December 2026); built; implementation reviews Copilot and Antigravity Conditional Pass, addressed; installer tests pass on a clean GitHub Windows machine; for approval |
+| Version | 0.7 |
+| Status | Approved and implemented (`0b022ec`); post-commit reviews Copilot and Antigravity Pass; follow-up WP7b (a macOS test failure and the reviews' Low findings) for approval |
 | Session | ESR-0063 |
 | Work Package | WP7 |
 | Risk class | Standard, with both reviewers for the design and the built result: it changes the installer, the release workflow and a start-up step that deletes folders. |
@@ -260,10 +260,45 @@ Run 50314940213, `windows-latest` and `macos-latest`: **every check passed.**
 
 ---
 
+# 9E. Commit, CI and Post-Commit Reviews (19 December 2026); Follow-up WP7b
+
+WP7 was approved on 18 December 2026 and committed as `0b022ec`.
+
+**CI run 50464725172: failed, on one test.** `python-macos`: 1,782 passed, 1 failed. The clean-up's scan of running programs asks for their loaded libraries, which `psutil` cannot list on macOS, and its test called the scan on every system. **The app is not affected:** the clean-up runs only in the packaged Windows backend. Missed because the macOS part of Section 9D did not run the Python tests. Every other required job passed, including `rust-windows`, which for the first time built the installer from a commit on `main`, then installed, checked and uninstalled it. The advisory `playwright-webkit` failed on its five known microphone tests only; two others passed on retry.
+
+**Post-commit reviews of `0b022ec`: Copilot Pass** (six Low, two Info), **Antigravity Pass** (two Low, one Info). Both checked the Section 9C fixes, found the tested branch's product code identical to the commit, and the commit to hold exactly Section 4A's files. Neither saw the macOS failure.
+
+| Finding | Disposition in WP7b |
+|---|---|
+| CI: the scan raises an error on macOS | **Fixed:** where libraries cannot be listed, every folder counts as in use. The scan's own test is skipped on macOS; a new test covers such a system everywhere |
+| Antigravity L1: if Windows refuses to describe every program, the list was empty and the folder counted as free | **Fixed:** an empty list counts as unreadable, so the folder stays; tested |
+| Copilot L1: some systems' `inet_aton` ignores text after a space character, so such an address could pass as this computer | **Fixed:** shorthand must be digits and dots only; tested |
+| Copilot L2: a virus scan of the new file can cause a false "still running" refusal | **Adopted:** the message adds that, if nothing is open, waiting a minute and trying again is enough |
+| Copilot L6: the smoke script's tidy-up could hide the first error | **Fixed** |
+| Antigravity Info: the manual Rust live test used the real temporary folder | **Adopted:** it now gets its own |
+| Copilot L3, Antigravity L2: Section 9D's gaps are incomplete | **Added below** |
+| Copilot L4: the counts of copied files are in the run's log, not in the repository | **Noted:** the script stops at 0, 300, 1,200 and 2,000 files or just after; the counts are from run 50314940213's log |
+| Copilot L5: PST-0001 3.59 says "approved" for a design approval | **Corrected** |
+| Copilot Info: `*.localhost` may be looked up by DNS on Windows; a short gap between the running-program check and the rename | **No change:** the first only skips a proxy for a hand-set address; the rename is the real guard |
+
+**Further gaps in Section 9D:**
+
+* Every installer run was silent (`/S`). The interactive pages were followed by script, not clicked.
+* The upgrades were interrupted by ending the installer, not by its Cancel button or a power cut.
+* An upgrade from one real folder version to the next has not been done; old-folder removal was proven with a planted folder. The first real one is the release after 0.2.3.
+* **Section 4.1 F3 holds for a silent upgrade only.** In an ordinary click-through upgrade Tauri's page may remove the old version first; stopping after that leaves JARVIS uninstalled, with the household's data untouched, until the installer is run again.
+
+**WP7b implementation review (Antigravity, 19 December 2026): Pass** (one Low, four Info). Two stale lines corrected: the comment in the installer hooks and PST-0001's "Next Work Package Candidate". **Not adopted (Low):** in a tightly restricted Windows session, where a program may inspect only itself, the scan sees only itself and its own test fails. JARVIS does not run that way, the case is the one already stated in Section 9C, and the rename still protects a folder with open files. **Checks:** Linux in Docker 1,786 passed, 8 skipped; ruff, `clippy --tests` and validator clean. The macOS fix is proven by a simulated system without the call; CI on macOS confirms it after the push.
+
+**WP7b commit contents:** `jarvis/interfaces/leftover_cleanup.py`, `jarvis/tests/test_leftover_cleanup.py`, `sentinel/endpoints.py`, `jarvis/tests/test_ollama_address_and_proxy.py`, `scripts/smoke_windows_packaged.py`, `src-tauri/installer-hooks.nsh`, `src-tauri/src/lib.rs`, and the records: this file, ESR-0063, PST-0001, EBR-0001 and REG-0001.
+
+---
+
 # 10. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.7 | 19 December 2026 | Claude Engineering Implementer | WP7 committed (`0b022ec`); CI and post-commit reviews recorded; follow-up WP7b described (Section 9E). |
 | 0.6 | 18 December 2026 | Claude Engineering Implementer | Installer tests on a clean GitHub machine in place of Windows Sandbox, all passed (Section 9D); the PIN reset command's missing confirmation corrected in Section 7. |
 | 0.5 | 18 December 2026 | Claude Engineering Implementer | Implementation reviews recorded and addressed (Section 9C): paths compared in real long form, one process scan per start, uninstall check, installer message. |
 | 0.4 | 18 December 2026 | Claude Engineering Implementer | Build finding B1 (Section 9A): a folder a program runs from can be renamed, so a running-program check is added to Section 4.2. |

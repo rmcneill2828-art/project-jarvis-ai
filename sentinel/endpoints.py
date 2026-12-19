@@ -15,6 +15,7 @@ never uses a proxy; any other address still follows the settings.
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import urllib.parse
 import urllib.request
@@ -38,6 +39,10 @@ def require_http_endpoint(endpoint: str, provider: str) -> str:
     return endpoint
 
 
+# Digits and dots only: some systems' inet_aton ignores whatever follows a
+# space character (post-commit review, Copilot L1).
+_NUMERIC_SHORTHAND = re.compile(r"[0-9]+(?:\.[0-9]+){0,3}")
+
 _DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -58,6 +63,8 @@ def is_this_computer(url: str) -> bool:
         address = ipaddress.ip_address(hostname)
     except ValueError:
         # Shorthand such as 127.1, which the connection itself accepts.
+        if _NUMERIC_SHORTHAND.fullmatch(hostname) is None:
+            return False
         try:
             address = ipaddress.ip_address(socket.inet_aton(hostname))
         except (OSError, ValueError):

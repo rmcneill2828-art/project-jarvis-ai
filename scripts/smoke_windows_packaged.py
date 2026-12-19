@@ -266,7 +266,9 @@ def check_cleanup(program: Path, root: Path) -> None:
         backend.kill()
         running.kill()
         running.wait()
-        os.rmdir(temp / "_MEI100005")  # the junction itself, not its target
+        junction = temp / "_MEI100005"
+        if os.path.lexists(junction):  # else a check above has already failed
+            os.rmdir(junction)  # the junction itself, not its target
 
 
 # --- the installer -----------------------------------------------------------

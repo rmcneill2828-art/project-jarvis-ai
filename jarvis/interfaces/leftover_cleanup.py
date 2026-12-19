@@ -161,6 +161,10 @@ def _read_running_program_paths() -> list[str] | None:
         import psutil
     except ImportError:
         return None
+    if not hasattr(psutil.Process, "memory_maps"):
+        # macOS: loaded libraries cannot be listed, so nothing can be ruled
+        # out. The clean-up itself runs only on Windows.
+        return None
     try:
         processes = list(psutil.process_iter())
     except (psutil.Error, OSError):
@@ -180,7 +184,9 @@ def _read_running_program_paths() -> list[str] | None:
                     found.add(_canonical(mapping.path))
         except (psutil.Error, OSError, ValueError):
             continue
-    return sorted(found)
+    # This program is always running, so an empty list means Windows refused
+    # every question, not that nothing runs (post-commit review, Antigravity L1).
+    return sorted(found) or None
 
 
 def in_use_by_a_program(path: Path, running: RunningPrograms | None = None) -> bool:

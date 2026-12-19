@@ -282,11 +282,32 @@ def test_a_folder_a_program_runs_from_is_left_alone(tmp_path, monkeypatch):
     assert (tmp_path / "_MEI123456").exists() and (tmp_path / "jarvis-old-_MEI42").exists()
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS does not list loaded libraries")
 def test_the_process_scan_finds_this_python_and_not_an_empty_folder(tmp_path):
     python_folder = Path(sys.executable).resolve().parent
 
     assert lc.in_use_by_a_program(python_folder)
     assert not lc.in_use_by_a_program(tmp_path)
+
+
+def test_a_system_that_cannot_list_libraries_counts_as_in_use_process_scan(tmp_path, monkeypatch):
+    import psutil
+
+    monkeypatch.delattr(psutil.Process, "memory_maps", raising=False)
+
+    assert lc.in_use_by_a_program(tmp_path)
+
+
+def test_every_program_refusing_to_answer_counts_as_in_use_process_scan(tmp_path, monkeypatch):
+    import psutil
+
+    def refused(_process, *_args, **_kwargs):
+        raise psutil.AccessDenied()
+
+    monkeypatch.setattr(psutil.Process, "exe", refused)
+    monkeypatch.setattr(psutil.Process, "memory_maps", refused, raising=False)
+
+    assert lc.in_use_by_a_program(tmp_path)
 
 
 def test_an_unreadable_process_list_counts_as_in_use_process_scan(tmp_path, monkeypatch):

@@ -11,7 +11,9 @@
 ;    not see. If it is still in use, stop before anything is changed.
 ;  * after installing, delete other versions' _internal-* folders. An
 ;    install interrupted before this point leaves the old program working
-;    with its own folder, or the new one with its own.
+;    with its own folder, or the new one with its own. (A click-through
+;    upgrade may first run the old uninstaller; stopping after that leaves
+;    JARVIS uninstalled until the installer is run again.)
 ;  * after uninstalling, delete every _internal-* folder.
 ;
 ; Only a real folder (not a link or junction) holding PyInstaller's
@@ -41,7 +43,7 @@ Function ${UN}JarvisWaitForBackend
     Pop $0
     ; Plain "JARVIS": this file is included before Tauri defines PRODUCTNAME
     ; (implementation review, Antigravity L1).
-    MessageBox MB_ICONSTOP "Part of JARVIS is still running, such as the PIN reset command in a Command Prompt or PowerShell window. Close it, then run this again." /SD IDOK
+    MessageBox MB_ICONSTOP "Part of JARVIS is still running, such as the PIN reset command in a Command Prompt or PowerShell window. Close it, then run this again. If nothing is open, wait a minute first: a virus scan can hold the file for a short time." /SD IDOK
     Abort "Part of JARVIS is still running."
   free:
   Pop $1

@@ -57,6 +57,8 @@ def test_this_computers_addresses_are_recognised(url):
         "not a url",
         "http://[bad",
         "http://128.1:11434",
+        "http://127.0.0.1\x0cexample.com",
+        "http://127.0.0.1 example.com",
     ],
 )
 def test_other_addresses_are_not(url):

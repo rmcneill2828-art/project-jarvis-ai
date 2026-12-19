@@ -2278,6 +2278,10 @@ time.sleep(60)";
                 .env("JARVIS_IDENTITY_DB_PATH", scratch.join("identity.db"))
                 .env("JARVIS_LOG_DIR", scratch.join("logs"))
                 .env("JARVIS_OLLAMA_ENDPOINT", "http://10.255.255.1:11434")
+                // The backend's start-up clean-up then never looks in the
+                // real temporary folder.
+                .env("TEMP", &scratch)
+                .env("TMP", &scratch)
                 .env_remove("OPENAI_API_KEY")
                 .env_remove("GEMINI_API_KEY")
                 .stdin(Stdio::piped())
