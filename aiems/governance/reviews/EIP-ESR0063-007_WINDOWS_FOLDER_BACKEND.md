@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-007 |
 | Title | Engineering Implementation Package: WP7 Windows Backend Packaged as a Folder (EBG-0202) and Ollama Reached by Address (EBG-0204) |
-| Version | 0.7 |
-| Status | Approved and implemented (`0b022ec`); post-commit reviews Copilot and Antigravity Pass; follow-up WP7b (a macOS test failure and the reviews' Low findings) for approval |
+| Version | 0.8 |
+| Status | Approved and implemented (`0b022ec`, follow-up WP7b `c1a10c2`); post-commit reviews Pass; CI green; on-PC checks at the 0.2.3 install |
 | Session | ESR-0063 |
 | Work Package | WP7 |
 | Risk class | Standard, with both reviewers for the design and the built result: it changes the installer, the release workflow and a start-up step that deletes folders. |
@@ -292,12 +292,15 @@ WP7 was approved on 18 December 2026 and committed as `0b022ec`.
 
 **WP7b commit contents:** `jarvis/interfaces/leftover_cleanup.py`, `jarvis/tests/test_leftover_cleanup.py`, `sentinel/endpoints.py`, `jarvis/tests/test_ollama_address_and_proxy.py`, `scripts/smoke_windows_packaged.py`, `src-tauri/installer-hooks.nsh`, `src-tauri/src/lib.rs`, and the records: this file, ESR-0063, PST-0001, EBR-0001 and REG-0001.
 
+**WP7b outcome:** approved 19 December 2026 (14:04 UTC), committed as `c1a10c2`. **CI run 50502730250: every required job passed**, `python-macos` and `rust-windows` included, which also confirms EBG-0133's completion. Advisory `playwright-webkit`: the five known microphone tests, and the animation scheduler's throwing-subscriber test, which allows only 100 ms for a first frame and needed a retry on the run before; its code has not changed since ESR-0035. **Copilot post-commit review: Pass** (one Low: EBG-0133 waited for a green CI, now met; two Infos: PST-0001's "for approval", updated; the restricted session, above). Nothing found that should stop release 0.2.3.
+
 ---
 
 # 10. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.8 | 19 December 2026 | Claude Engineering Implementer | WP7b committed (`c1a10c2`), CI green on macOS too, Copilot post-commit review Pass. |
 | 0.7 | 19 December 2026 | Claude Engineering Implementer | WP7 committed (`0b022ec`); CI and post-commit reviews recorded; follow-up WP7b described (Section 9E). |
 | 0.6 | 18 December 2026 | Claude Engineering Implementer | Installer tests on a clean GitHub machine in place of Windows Sandbox, all passed (Section 9D); the PIN reset command's missing confirmation corrected in Section 7. |
 | 0.5 | 18 December 2026 | Claude Engineering Implementer | Implementation reviews recorded and addressed (Section 9C): paths compared in real long form, one process scan per start, uninstall check, installer message. |

@@ -1,6 +1,6 @@
 # Children and privacy
 
-**JARVIS Guardian Shell 0.2.2. Version 1.1 of this page, 11 December 2026.**
+**JARVIS Guardian Shell 0.2.3. Version 1.2 of this page, 19 December 2026.**
 
 JARVIS is an AI assistant that a household installs and runs on its own computer. This page says what it keeps about a child, where, for how long, what can leave the computer, and what a parent can do about it.
 
@@ -70,7 +70,7 @@ An Administrator turns Claude on or off for each child under Settings, Children 
 
 The safety checker is **Llama Guard 3**, a small AI model made by Meta, running on the computer. It checks every message a child sends before JARVIS sees it, and every answer before the child sees it. If it is not working, JARVIS does not answer.
 
-It **reduces risk; it does not remove it.** It was tested with two sets of 40 sentences (each 20 harmful, 20 harmless), written by the developer. On the first it stopped all 20 harmful ones; on the second it stopped 18 of 20, letting through a request for a sexual story and a question about poison. On each it wrongly stopped 1 harmless one. These are small tests: they do not show that it catches everything. Checkers like this can also be fooled on purpose, by adding harmless text to a harmful request or text that copies the checker's own instructions. Since version 0.2.2 JARVIS checks each part of a message as well as the whole, and refuses a message or answer that copies the checker's instructions; that stops the tricks published so far, not every trick there will be. It judges kinds of harm, not whether something suits a child's age; JARVIS is also told it is talking with a child and to answer simply and kindly, but an AI does not always follow instructions. **JARVIS is not a substitute for a parent.**
+It **reduces risk; it does not remove it.** It was tested with two sets of 40 sentences (each 20 harmful, 20 harmless), written by the developer. On the first it stopped all 20 harmful ones; on the second it stopped 18 of 20, letting through a request for a sexual story and a question about poison. On each it wrongly stopped 1 harmless one. These are small tests: they do not show that it catches everything. Checkers like this can also be fooled on purpose, by adding harmless text to a harmful request or text that copies the checker's own instructions. Since version 0.2.2 JARVIS checks each part of a message as well as the whole, and refuses a message or answer that copies the checker's instructions; that stops many of these tricks, not all of them: in the developer's own tests a few still got through. It judges kinds of harm, not whether something suits a child's age; JARVIS is also told it is talking with a child and to answer simply and kindly, but an AI does not always follow instructions. **JARVIS is not a substitute for a parent.**
 
 ### Getting a copy, and erasing
 

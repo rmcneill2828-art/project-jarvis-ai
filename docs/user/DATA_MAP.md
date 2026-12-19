@@ -1,6 +1,6 @@
 # JARVIS Data Map
 
-**Version 1.3, 18 December 2026, written for JARVIS Guardian Shell 0.2.3, the next release.** Version 1.1 added the PIN history (`pin_history`); 1.2 the `checker_instructions` label; 1.3 the Ollama address and the old temporary folders (Section 7).
+**Version 1.3, 19 December 2026, for JARVIS Guardian Shell 0.2.3.** Version 1.1 added the PIN history (`pin_history`); 1.2 the `checker_instructions` label; 1.3 the Ollama address and the old temporary folders (Section 7).
 
 This is the full list of what JARVIS keeps, where it is kept, how long, how it is deleted, and whether it ever leaves the computer. The user guide, the parents' guide and the "Children and privacy" page are written from it. A test in the code (`jarvis/tests/test_data_map.py`) fails if a new table, added column, named file or folder, or `https://` address appears in the code without being named here; the test's own description lists what it does not scan.
 

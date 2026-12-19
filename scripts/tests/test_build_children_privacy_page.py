@@ -34,4 +34,4 @@ def test_the_current_page_builds_self_contained():
     assert "<script" not in html.lower()
     assert 'src="http' not in html and "<link" not in html
     assert 'rel="noopener" href="http' in html
-    assert "JARVIS Guardian Shell 0.2.2" in html
+    assert "JARVIS Guardian Shell 0.2.3" in html

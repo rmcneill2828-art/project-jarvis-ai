@@ -1,7 +1,7 @@
 {
   "bundle": {
     "resources": {
-      "binaries/_internal-0.2.2/": "_internal-0.2.2/"
+      "binaries/_internal-0.2.3/": "_internal-0.2.3/"
     },
     "windows": {
       "nsis": {
