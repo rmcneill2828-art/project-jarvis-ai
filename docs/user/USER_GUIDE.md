@@ -1,6 +1,6 @@
 # JARVIS User Guide
 
-**Version 1.5, 19 December 2026, for JARVIS Guardian Shell 0.2.3.** The PIN history (Section 4) and the Guest instructions below arrived in 0.2.2.
+**Version 1.6, 20 December 2026, for JARVIS Guardian Shell 0.2.3.** The PIN history (Section 4) and the Guest instructions below arrived in 0.2.2.
 
 JARVIS is an AI assistant that runs on your own computer. It answers with an AI model on the computer itself. It can also ask Claude, a service on the internet, but only when you confirm one question at a time. The [data map](DATA_MAP.md) lists everything JARVIS keeps; the [parents' guide](PARENTS_GUIDE.md) covers children.
 
@@ -53,7 +53,8 @@ To change profile, use the profile button at the top. Switching **to** an Admini
 * After 5 wrong tries it locks for 30 seconds, then twice as long after each further 5, up to 10 minutes. The next Administrator to sign in is told how many wrong tries there were.
 * Change it under **Settings, Administrator PIN**.
 * **The idle lock:** once a PIN is set, an Adult or Administrator left idle for 15 minutes is signed out.
-* It is a lock inside JARVIS, not on the computer. Anyone who can open the computer's files can still reach JARVIS's data, so give each person their own computer account, or lock the computer when you leave it.
+* It is a lock inside JARVIS, not on the computer. Anyone who can open the computer's files can still reach JARVIS's data, so lock the computer when you leave it.
+* **Each computer account has its own, separate JARVIS.** Giving someone their own computer account protects *your* JARVIS from them. But JARVIS opened in that account starts as a new one with no PIN, and whoever opens it first becomes its Administrator, with no safety checks. If the account is a child's, set JARVIS up there yourself before they open it: see Section 1 of the [parents' guide](PARENTS_GUIDE.md).
 
 **If the PIN is forgotten**, reset it from the command line on the computer. Close JARVIS first.
 
@@ -68,7 +69,7 @@ This removes the PIN; set a new one in Settings. Anyone who can use the computer
 
 **If your PIN is suddenly "not right":** read the PIN prompt. If it shows a reset you did not make, someone has reset the PIN and set their own. Close JARVIS; run the reset command above; open JARVIS, sign in as the Administrator and set a new PIN; then open **Settings, PIN history** and look for anything you did not do - a reset, a new PIN, an Administrator added, or a child allowed to ask Claude - and undo it in Settings.
 
-To stop it happening at all, give each person who should not have Administrator rights their own computer account, lock the computer when you leave it, and do not leave these instructions beside it.
+To stop it happening in your JARVIS, lock the computer when you leave it, and do not leave these instructions beside it. A separate computer account for the other person also protects your JARVIS, but not a JARVIS of their own in that account (see "Each computer account" above).
 
 **If the household has no Administrator** (only possible in a household set up with an early version), the same program adds one: use `--add-administrator "Name"` in place of `--reset-admin-pin`. It refuses if there is already an Administrator.
 
@@ -107,7 +108,7 @@ Claude is an AI service run by Anthropic, a company in the United States. JARVIS
 
 ## 10. Uninstalling
 
-Uninstalling removes the app, not your data. To remove everything, also delete the `.jarvis` folder in your home folder, any exports and backups, and the JARVIS entry in Credential Manager or Keychain Access. Ollama is removed separately.
+Uninstalling removes the app, not your data. To remove everything, also delete JARVIS's folders `identity`, `memory`, `logs` and `models` inside the `.jarvis` folder in your home folder (then `.jarvis` itself if it is empty: another program may use the same name), in each computer account that used JARVIS; any exports and backups, and the JARVIS entry in Credential Manager or Keychain Access. Ollama is removed separately.
 
 ## 11. When something goes wrong
 

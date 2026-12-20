@@ -1,6 +1,6 @@
 # JARVIS Parents' Guide
 
-**Version 1.4, 19 December 2026, for JARVIS Guardian Shell 0.2.3.** The PIN history (Section 7) and the checker's hardening (Section 4) arrived in 0.2.2.
+**Version 1.5, 20 December 2026, for JARVIS Guardian Shell 0.2.3.** The PIN history (Section 7) and the checker's hardening (Section 4) arrived in 0.2.2.
 
 For the Administrator of a household where a child uses JARVIS. The [user guide](USER_GUIDE.md) covers setting up; the [data map](DATA_MAP.md) lists everything JARVIS keeps; [Children and privacy](CHILDREN_AND_PRIVACY.md) is the public summary.
 
@@ -13,7 +13,19 @@ For the Administrator of a household where a child uses JARVIS. The [user guide]
 1. **Set the Administrator PIN** (Settings, Administrator PIN). Until it is set, the household rules are not enforced: anyone can switch to any profile.
 2. **Download the safety checker** (Settings, Local AI). Without it, a Child profile gets no answers at all, only "I can't check that it is safe to answer right now, so please ask a grown-up."
 3. **Give the child a Child profile** (Settings, Add a profile). JARVIS needs only a name; use a first name or a nickname.
-4. Lock the computer, or give the child their own computer account. The PIN is a lock inside JARVIS, not on the computer's files.
+4. Lock the computer when you leave it. The PIN is a lock inside JARVIS, not on the computer's files.
+
+**If your child has their own computer account, set JARVIS up there yourself, before they open it.** Their own account keeps your files, your keys and your own JARVIS away from them. But JARVIS in their account is a separate, new JARVIS with no PIN and none of your settings, and whoever opens it first becomes its Administrator. If that is your child, they have an assistant with no safety checks and no Child profile limits. So, signed in to their computer account:
+
+1. On Windows, install JARVIS and Ollama there too: each account needs its own. On a Mac, JARVIS in the Applications folder is already there, but Ollama must be running in that account.
+2. Open JARVIS, make yourself the Administrator and set a PIN only you know. Download the AI model and the safety checker (step 2 above), then add the Child profile (step 3).
+3. Finish by choosing the Child profile, so that is the one left signed in.
+4. Do not save your Claude key there: programs in that account could read it.
+5. Open JARVIS there yourself now and then, and look at the PIN prompt. It shows when the PIN was set and last reset (Section 7). **If there is no PIN, or an Administrator you did not add, JARVIS has been started again without you:** delete its data and set it up again.
+
+**If your child opened JARVIS there first,** talk to them about it. Then close JARVIS, delete its data in their account ("Uninstalling" in the [user guide](USER_GUIDE.md) lists the folders) and set it up yourself as above.
+
+**The limit:** this guides a child; it does not stop a determined one. In their own account they can reset the PIN, or delete JARVIS's data and start again, and deleting the data also deletes the record of it. They can also use the AI on the computer directly, without JARVIS and without its safety checks. Nothing in JARVIS can prevent that.
 
 ## 2. What a Child profile can and cannot do
 
@@ -85,7 +97,7 @@ Anyone who can use the computer's account can run that command, including a chil
 
 **If your PIN is suddenly "not right"**, or JARVIS stops asking for it: read the PIN prompt; run the reset from the user guide; sign in as the Administrator and set a new PIN; then look through Settings, PIN history for anything you did not do, and undo it. A reset also withdraws any consent you gave for a child to use Claude, so finding that consent gone is another sign.
 
-The way to prevent it, rather than notice it, is for your child to have their own computer account, to lock the computer when you leave it, and not to leave the reset instructions beside it.
+To prevent it, rather than notice it, lock the computer when you leave it, and do not leave the reset instructions beside it. A computer account of their own keeps your child away from *your* JARVIS; JARVIS in *their* account needs setting up by you, and can still be reset there (Section 1).
 
 ## 8. Deleting a child's data
 

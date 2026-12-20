@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-008 |
 | Title | Engineering Implementation Package: WP8 Release 0.2.3 |
-| Version | 0.2 |
-| Status | Built; Copilot implementation review Conditional Pass, addressed; for the Programme Sponsor's approval |
+| Version | 0.3 |
+| Status | Released (`v0.2.3`, run 50614217381); post-commit review Pass; page and on-PC checks to follow |
 | Session | ESR-0063 |
 | Work Package | WP8 (EIP-ESR0063-007 D-5: the release after WP7, as its own step) |
 | Risk class | Standard (version, release workflow, public page text) |
@@ -74,11 +74,19 @@ The published sentence claims too much: after WP3, 3 of 20 test variants of one 
 
 **Evidence:** the 0.2.3 backend built on the PC: first answer 1.0 s, closed in 1.03 s, nothing left behind, every clean-up check passed; `cargo check --locked` clean. Linux in Docker: 1,786 passed, 8 skipped; ruff, version check and validator clean.
 
+**Outcome (20 December 2026):**
+
+- Approved through the Sponsor Approval Service (2026-12-19T18:44:08Z on `c1a10c2`); committed `666b736`; CI run 50526737119 green (the advisory WebKit job failed on its five known microphone tests).
+- **Released:** tag `v0.2.3` on `666b736`, run 50614217381, both jobs green with the installer, clean-up and voice checks. **One release with four files;** both installers downloaded and their checksums matched. This proves the release action 3.0.6 (R2).
+- **Copilot post-commit review: Pass,** no High or Medium. L1 (records behind the release): updated here. L2, L3: the on-PC checks, and the way back to 0.2.2, stay as Section 5 states them.
+- **Page 1.2** built from `666b736`: 11,611 bytes, SHA-256 `4f201c51d168c6bcd7ae9689c6a7d9ef003726c3010fe0de18df1d7ac569bebf`. To be published by the Programme Sponsor.
+
 ---
 
 # 7. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.3 | 20 December 2026 | Claude Engineering Implementer | Released; outcome recorded. |
 | 0.2 | 19 December 2026 | Claude Engineering Implementer | Copilot implementation review addressed: the way back to 0.2.2, the release check. |
 | 0.1 | 19 December 2026 | Claude Engineering Implementer | First draft, built. |

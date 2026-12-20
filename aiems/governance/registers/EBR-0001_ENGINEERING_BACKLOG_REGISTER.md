@@ -2,7 +2,7 @@
 
 > *"Deferred work remains governed work."*
 
-**Version:** 1.256
+**Version:** 1.257
 
 ---
 
@@ -12,7 +12,7 @@
 |------|-------|
 | Artefact ID | EBR-0001 |
 | Title | Engineering Backlog Register |
-| Version | 1.256 |
+| Version | 1.257 |
 | Status | Draft |
 | Owner | Programme Sponsor & Chief Engineering Advisor |
 | Classification | Internal |
@@ -443,6 +443,7 @@ Updates to this register shall preserve unique backlog identifiers and maintain 
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 1.257 | 20 December 2026 | Claude Engineering Implementer | EBG-0203: #59 proven by the 0.2.3 release run. |
 | 1.256 | 19 December 2026 | Claude Engineering Implementer | ESR-0063 WP8: EBG-0203's #59 (release action 3.0.6) applied with release 0.2.3; #58 stays held. |
 | 1.255 | 19 December 2026 | Claude Engineering Implementer | ESR-0063 WP7: EBG-0202, EBG-0204 and EBG-0133 Completed (`0b022ec`). |
 | 1.254 | 18 December 2026 | Claude Engineering Implementer | EBG-0202 and EBG-0204 in implementation under ESR-0063 WP7 (design approved). |

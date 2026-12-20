@@ -1,6 +1,6 @@
 # JARVIS Data Map
 
-**Version 1.3, 19 December 2026, for JARVIS Guardian Shell 0.2.3.** Version 1.1 added the PIN history (`pin_history`); 1.2 the `checker_instructions` label; 1.3 the Ollama address and the old temporary folders (Section 7).
+**Version 1.4, 20 December 2026, for JARVIS Guardian Shell 0.2.3.** Version 1.1 added the PIN history (`pin_history`); 1.2 the `checker_instructions` label; 1.3 the Ollama address and the old temporary folders (Section 7).
 
 This is the full list of what JARVIS keeps, where it is kept, how long, how it is deleted, and whether it ever leaves the computer. The user guide, the parents' guide and the "Children and privacy" page are written from it. A test in the code (`jarvis/tests/test_data_map.py`) fails if a new table, added column, named file or folder, or `https://` address appears in the code without being named here; the test's own description lists what it does not scan.
 
@@ -97,6 +97,6 @@ An Administrator erases a profile under Settings, Your data.
 
 ## 7. Uninstalling
 
-Uninstalling JARVIS removes the app, not `~/.jarvis`. To remove everything: uninstall, then delete `~/.jarvis`, any exports and backups saved elsewhere, and the JARVIS entry in Credential Manager or Keychain Access. Ollama and its models are removed with Ollama.
+Uninstalling JARVIS removes the app, not `~/.jarvis`. To remove everything: uninstall, then delete the folders `identity`, `memory`, `logs` and `models` in `~/.jarvis` (and `~/.jarvis` itself if it is then empty: another program may use the same name), any exports and backups saved elsewhere, and the JARVIS entry in Credential Manager or Keychain Access. Ollama and its models are removed with Ollama.
 
 **Old temporary folders (Windows):** up to version 0.2.2, closing JARVIS could leave a copy of its program files, up to about 300 MB, in the Windows temporary folder, in a folder named `_MEI` followed by letters and digits. They hold no personal data. From 0.2.3, JARVIS deletes its own when it starts, once they are more than an hour old.
