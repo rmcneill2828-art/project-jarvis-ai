@@ -1,6 +1,6 @@
 # JARVIS Parents' Guide
 
-**Version 1.6, 20 December 2026, for JARVIS Guardian Shell 0.2.3.** The PIN history (Section 7) and the checker's hardening (Section 4) arrived in 0.2.2.
+**Version 1.7, 21 December 2026, for JARVIS Guardian Shell 0.2.3.** The PIN history (Section 7) and the checker's hardening (Section 4) arrived in 0.2.2.
 
 For the Administrator of a household where a child uses JARVIS. The [user guide](USER_GUIDE.md) covers setting up; the [data map](DATA_MAP.md) lists everything JARVIS keeps; [Children and privacy](CHILDREN_AND_PRIVACY.md) is the public summary.
 
@@ -15,17 +15,17 @@ For the Administrator of a household where a child uses JARVIS. The [user guide]
 3. **Give the child a Child profile** (Settings, Add a profile). JARVIS needs only a name; use a first name or a nickname.
 4. Lock the computer when you leave it. The PIN is a lock inside JARVIS, not on the computer's files.
 
-**If your child has their own computer account, set JARVIS up there yourself, before they open it.** Their own account keeps your files, your keys and your own JARVIS away from them, as long as theirs is a standard account, not an administrator one, and your files are not on a drive or in a folder that both accounts can open. But JARVIS in their account is a separate, new JARVIS with no PIN and none of your settings, and whoever opens it first becomes its Administrator. If that is your child, they have an assistant with no safety checks and no Child profile limits. So, signed in to their computer account:
+**If your child has their own computer account, set JARVIS up there yourself, before they open it.** Their own account keeps your files, your keys and your own JARVIS away from them, as long as theirs is a standard account, not an administrator one (a standard account cannot install programs or change settings for everyone; you choose the type when you create the account), and your files are not on a drive or in a folder that both accounts can open. But JARVIS in their account is a separate, new JARVIS with no PIN and none of your settings, and whoever opens it first becomes its Administrator. If that is your child, they have an assistant with no safety checks and no Child profile limits. So, signed in to their computer account:
 
 1. On Windows, install JARVIS and Ollama there too: each account needs its own. On a Mac, JARVIS in the Applications folder is already there, but Ollama must be running in that account.
 2. Open JARVIS, make yourself the Administrator and set a PIN only you know. Download the AI model and the safety checker (step 2 above), then add the Child profile (step 3).
-3. Finish by choosing the Child profile, so that is the one left signed in.
-4. Do not save your own Claude key there: programs in that account could read it. If you want your child to have Claude, for harder schoolwork for example, create a separate key only for them, with its own low spending limit, in your account with Anthropic. **Your child could find that key and use it outside JARVIS, without the safety checks.** The limit only caps the cost; you can cancel the key at any time. Claude still has to be turned on for them (Section 5), and a PIN reset turns it off again.
-5. Open JARVIS there yourself now and then, and choose your Administrator profile. It should ask for your PIN, and the prompt shows when the PIN was set and last reset (Section 7). **If it does not ask for a PIN, or an Administrator you did not add, JARVIS has been started again without you:** delete its data and set it up again.
+3. Do not save your own Claude key there: programs in that account could read it. If you want your child to have Claude, for harder schoolwork for example, give them a key of their own. In the Claude Console, where you made your own key, create a new workspace just for your child and give it a low monthly spending limit (spending limits belong to a workspace, not to a key). Create a key in that workspace and save it in JARVIS there (Settings, Claude), then turn Claude on for your child (Section 5). **Your child could find that key and use it outside JARVIS, without the safety checks.** The limit only caps the cost, and Anthropic applies it, not JARVIS. You can cancel the key at any time, and a PIN reset turns Claude off in JARVIS.
+4. Finish by choosing the Child profile, so that is the one left signed in.
+5. Open JARVIS there yourself now and then, and choose your Administrator profile. It should ask for your PIN, and the prompt shows when the PIN was set and last reset (Section 7). **Something is wrong if your Administrator profile is missing, if choosing it does not ask for a PIN, or if there is an Administrator you did not add.** JARVIS has been started again or changed without you: delete its data and set it up again.
 
 **If your child opened JARVIS there first,** talk to them about it. Then close JARVIS, delete its data in their account ("Uninstalling" in the [user guide](USER_GUIDE.md) lists the folders) and set it up yourself as above.
 
-**The limit:** this guides a child; it does not stop a determined one. In their own account they can reset the PIN, or delete JARVIS's data and start again, and deleting the data also deletes the record of it. They can also use the AI on the computer directly, without JARVIS and without its safety checks. Nothing in JARVIS can prevent that.
+**The limit:** this guides a child; it does not stop a determined one. In their own account they can reset the PIN, or delete JARVIS's data and start again, and deleting the data also deletes the record of it. They can also use the AI on the computer directly, without JARVIS and without its safety checks, and on Windows they can stop the AI program in their account or replace it. Nothing in JARVIS can prevent that.
 
 ## 2. What a Child profile can and cannot do
 

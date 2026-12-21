@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | WR-ESR0063-001 |
 | Title | JARVIS Host-Compromise Posture Review (EBG-0190) |
-| Version | 0.5 |
-| Status | Decided by the Programme Sponsor, 20 December 2026 (Section 8); D-2 and D-3 differ from the text the reviewers saw |
+| Version | 0.6 |
+| Status | Decided by the Programme Sponsor, 20 December 2026 (Section 8); committed `6b49e4b`; post-commit reviews Conditional Pass from both, addressed |
 | Session | ESR-0063, WP4 |
 | Plan | EIP-ESR0063-004 |
 | Code checked at | `666b736` (release 0.2.3) |
@@ -103,7 +103,7 @@ Each is its own Work Package with its own design.
 
 **Considered and not proposed:**
 
-- **Checking the 1.6 GB model file itself.** It took 8.9 s on one PC, and only guards against someone who can already change files in the account. It belongs in B3 if anywhere.
+- **Checking the 1.6 GB model file itself.** It took several seconds on one PC, and only guards against someone who can already change files in the account. It belongs in B3 if anywhere.
 - **Ignoring every outside setting.** The release run tests the very installer that households receive, using those settings. Removing them would weaken that test and break Home Assistant, for little gain.
 
 ---
@@ -123,7 +123,7 @@ Each is its own Work Package with its own design.
 
 # 8. Decisions of the Programme Sponsor
 
-**Decided 20 December 2026: as recommended, with D-3 changed to a separate key.**
+**Decided 20 December 2026: as recommended, with D-3 changed to a separate key.** No reviewer saw the final D-2 and D-3 before the decision; both reviewed them after the commit (`6b49e4b`) and found them recorded honestly.
 
 | ID | Question | Decision |
 |----|----------|----------|
@@ -140,6 +140,7 @@ Each is its own Work Package with its own design.
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.6 | 21 December 2026 | Claude Engineering Implementer | Post-commit reviews: the decisions' review status stated; a figure generalised. |
 | 0.5 | 20 December 2026 | Claude Engineering Implementer | The Programme Sponsor's decisions recorded; D-3 changed to a separate key. |
 | 0.4 | 20 December 2026 | Claude Engineering Implementer | D-2 and B0 changed: set up by the parent first, rather than not used in the child's account. |
 | 0.3 | 20 December 2026 | Claude Engineering Implementer | Both reviewers' findings on v0.2 addressed: the guides' gap (B0); B3 reduced to what its design must solve; B1 and B2 made smaller; P10 split; B5 and B6 sized Medium; findings described without steps. |

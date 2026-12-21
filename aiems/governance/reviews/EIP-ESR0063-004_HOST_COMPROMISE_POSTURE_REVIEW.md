@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-004 |
 | Title | Engineering Implementation Package: WP4 JARVIS Host-Compromise Posture Review (EBG-0190) |
-| Version | 0.9 |
-| Status | Decided by the Programme Sponsor (20 December 2026); for approval to commit |
+| Version | 0.10 |
+| Status | Decided (20 December 2026); committed `6b49e4b`; post-commit reviews Conditional Pass from both, addressed in WP4b |
 | Session | ESR-0063 |
 | Work Package | WP4 |
 | Risk class | Review (documentation only; no code). Both reviewers, because it sets the security work before go-live |
@@ -140,12 +140,26 @@ In the report, finding by finding, with file references. No code is changed, so 
 
 Antigravity has not seen the report since v0.2; it reviews the commit.
 
+**Post-commit reviews of `6b49e4b` (21 December 2026): Copilot Conditional Pass** (one Medium, Lows) **and Antigravity Conditional Pass** (one Medium, three Lows). Both confirmed the findings against the code, the cause of EBG-0213, the honesty of D-2 and D-3, and that no household detail is exposed. Addressed in WP4b:
+
+| Finding | Disposition |
+|---|---|
+| Copilot M: no reviewer saw the final D-2 and D-3 before the decision | **Stated** in the report's Section 8; both have now reviewed them |
+| Antigravity M1: the guide's steps leave the Administrator signed in after the Child; spending limits belong to a workspace, not a key; the signs to look for were unclear | **Fixed** (guide 1.7): the key before the final switch to the Child profile; a separate workspace with its own limit (confirmed in Anthropic's documentation, 21 December 2026); all three signs named |
+| Copilot: say how to make the key and what a standard account is; on Windows the child can stop or replace the local AI | **Fixed** (guide 1.7) |
+| Antigravity L1: `gia.status` has no role check either; B2 must keep the unload and the release smoke test right | **Added** to EBG-0207 and EBG-0206 |
+| Antigravity L2: the 30 days cover the notice; the last reset stays on the prompt for 12 months | Noted; the decided report is not changed |
+| Copilot and Antigravity: stale statuses (this EIP, REG-0001, PST-0001's Current Phase) | **Fixed** |
+| Copilot: figures that hint at the PC's hardware | **Generalised** |
+| Copilot: EBG-0205 and EBG-0206 High while sized Medium and Small | **Kept:** priority is how much they matter before go-live, size is the work |
+
 ---
 
 # 10. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.10 | 21 December 2026 | Claude Engineering Implementer | Post-commit reviews recorded and addressed (WP4b). |
 | 0.9 | 20 December 2026 | Claude Engineering Implementer | The Programme Sponsor's decisions recorded (D-1 to D-6 as recommended, D-3 changed to a separate key); the builds registered as EBG-0205 to EBG-0211. |
 | 0.8 | 20 December 2026 | Claude Engineering Implementer | The report's D-2 changed; noted. |
 | 0.7 | 20 December 2026 | Claude Engineering Implementer | Copilot re-check Pass recorded. |

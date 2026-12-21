@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-008 |
 | Title | Engineering Implementation Package: WP8 Release 0.2.3 |
-| Version | 0.4 |
-| Status | Released (`v0.2.3`, run 50614217381); post-commit review Pass; page published; on-PC checks part done, one defect found (EBG-0213) |
+| Version | 0.5 |
+| Status | Released (`v0.2.3`, run 50614217381); post-commit review Pass; page published; on-PC checks done, one defect found (EBG-0213) |
 | Session | ESR-0063 |
 | Work Package | WP8 (EIP-ESR0063-007 D-5: the release after WP7, as its own step) |
 | Risk class | Standard (version, release workflow, public page text) |
@@ -85,7 +85,7 @@ The published sentence claims too much: after WP3, 3 of 20 test variants of one 
   - closed while idle: no process, temporary folder or loaded model left: **right**;
   - a long local answer in about 30 s (`qwen3.5:4b`): right, but it opens by talking about itself (EBG-0212);
   - closed during a reply: no process or temporary folder left, but **both AI models stayed loaded: a defect** (EBG-0213, Medium). The backend was stopped by force before it could unload them;
-  - still to confirm: profiles, settings and Claude key kept; voice both ways; saving the Claude key.
+  - the profiles, settings and Claude key kept by the upgrade, and voice working both ways: **right** (confirmed by the Programme Sponsor, 21 December 2026). Saving the Claude key again was not repeated.
 
 ---
 
@@ -93,6 +93,7 @@ The published sentence claims too much: after WP3, 3 of 20 test variants of one 
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.5 | 21 December 2026 | Claude Engineering Implementer | On-PC checks completed. |
 | 0.4 | 20 December 2026 | Claude Engineering Implementer | Page published; first on-PC checks; EBG-0212 and EBG-0213 found. |
 | 0.3 | 20 December 2026 | Claude Engineering Implementer | Released; outcome recorded. |
 | 0.2 | 19 December 2026 | Claude Engineering Implementer | Copilot implementation review addressed: the way back to 0.2.2, the release check. |

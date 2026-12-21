@@ -2,7 +2,7 @@
 
 > *"A programme moves faster when its current state is clear, trusted and easy to reload."*
 
-**Version:** 3.63
+**Version:** 3.64
 
 ---
 
@@ -12,7 +12,7 @@
 |-------|-------|
 | Artefact ID | PST-0001 |
 | Title | Programme Status |
-| Version | 3.63 |
+| Version | 3.64 |
 | Status | Approved |
 | Owner | Programme Sponsor & Chief Engineering Advisor |
 | Approved By | Programme Sponsor |
@@ -64,7 +64,7 @@ This artefact does not record detailed engineering decisions. Detailed decisions
 | Current Repository Baseline | [[RBL-0042_REPOSITORY_BASELINE|RBL-0042]], accepted at ESR-0062 WP7. |
 | Current Product Capability Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] v3.1 - content re-audited at ESR-0061 WP1b (6 October 2026); **the capabilities ESR-0061 WP3 to WP6 and ESR-0062 added are not yet re-audited into it** (RBL-0042 handover item 3). [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v3.1, same. |
 | Repository Product Capability Assessment | [[RPCA-0001_REPOSITORY_PRODUCT_CAPABILITY_ASSESSMENT|RPCA-0001]] completed and accepted. |
-| Current Phase | [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] open (8 December 2026), before-go-live safety. [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] closed (8 December 2026) / go-live Session B delivered apart from Mac visit 1; go-live WP9 (clean-machine first run), the Mac visit and the before-go-live safety items (EBG-0195, EBG-0185, EBG-0190) remain. |
+| Current Phase | [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] open (8 December 2026), before-go-live safety. [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] closed (8 December 2026) / go-live Session B delivered apart from Mac visit 1; EBG-0195, EBG-0185 and EBG-0190 done at ESR-0063; go-live WP9 (clean-machine first run), the Mac visit and the builds EBG-0205 to EBG-0208 and EBG-0213 remain. |
 | Current Workflow | AIEMS Engineering Workflow v3 with Engineering Ecosystem Synchronisation working practice. Every commit gated through the real Sponsor Approval Service (`submit-response`). Two independent reviewers, run one after the other: GitHub Copilot CLI (permanent Engineering Reviewer; monthly quota resets on the 1st) and Antigravity (D19 second reviewer; on Gemini 4 Carbon since ESR-0063 WP1, at medium by default and high for a High-risk review since WP5; the false exit codes of EBG-0196 were fixed at WP5, for runs through `run_reviewer.py`); a local `gpt-oss-20b` advisory pre-screen (D29). Child-facing wording needs the Programme Sponsor's own approval. CI is a working gate with branch protection on `main`, including macOS and Windows jobs. |
 | Current Engineering Objective | [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] Section 5: before-go-live safety, objective and WP order approved by the Programme Sponsor (8 December 2026). [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] closed: EBG-0168, 0171, 0172, 0178 and 0179 Completed; EBG-0167 delivered (open until the real-Mac check); EBG-0180 to EBG-0195 registered. RBL-0042 established. See [[ESR-0062_ENGINEERING_SESSION_REPORT|ESR-0062]] Section 6A for everything carried forward. |
 
@@ -371,7 +371,7 @@ Approved standards remain current. ESR-0007 methodology outcomes are working pra
 | Current Product Baseline | [[PCB-0001_PRODUCT_CAPABILITY_BASELINE|PCB-0001]] | v3.1 - content re-audited at ESR-0061 WP1b; the capabilities ESR-0061 WP3 to WP6 and ESR-0062 added are not yet re-audited into it (corrected at ESR-0062 closure from a stale v2.20 citation). Sibling [[JARVIS_CAPABILITY_READINESS_MATRIX|JARVIS Capability Readiness Matrix]] v3.1, same. |
 | Current Roadmap | [[JRM-0001_PROJECT_ROADMAP|JRM-0001]] | v1.16 (corrected from a stale v1.13 citation found during this same ESR-0031 sweep) - the programme's forward-looking sequencing artefact, cross-referenced from PBK-0001's Backlog Progression Analysis. Its own Track A/B tables have been separately flagged (PST-0001 history, ESR-0028/ESR-0029/ESR-0030) as not reflecting several sessions' progress - not re-verified or corrected by this sweep, which addressed this row's version citation only. |
 | Current Review State | See Section 4A (Current Engineering Focus) | Restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently. |
-| Next Required Activity | ESR-0063 WP5 (dependency updates, reviewer-runner fixes, two screen defects) done: `5c299f7`, CI green, both post-commit reviews Pass. WP6 done: `v0.2.2` released (`66e6ccf`), page 1.1 published, 0.2.2 installed on the PC and the PIN reset proven there. WP7 (EBG-0202 and EBG-0204: the Windows backend as a folder, Ollama by address; `0b022ec`, with a follow-up WP7b `c1a10c2`) done: CI green, post-commit reviews Pass. **`v0.2.3` released** (WP8, `666b736`, 20 December 2026); its page 1.2 is published, its on-PC checks under way. WP9 (the guides on a child's own computer account) done: `f848c15`. WP4 (EBG-0190) decided by the Programme Sponsor, 20 December 2026. Next: the builds it requires before go-live, EBG-0205 to EBG-0208, starting with the first two together. | [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] open. |
+| Next Required Activity | ESR-0063 WP5 (dependency updates, reviewer-runner fixes, two screen defects) done: `5c299f7`, CI green, both post-commit reviews Pass. WP6 done: `v0.2.2` released (`66e6ccf`), page 1.1 published, 0.2.2 installed on the PC and the PIN reset proven there. WP7 (EBG-0202 and EBG-0204: the Windows backend as a folder, Ollama by address; `0b022ec`, with a follow-up WP7b `c1a10c2`) done: CI green, post-commit reviews Pass. **`v0.2.3` released** (WP8, `666b736`, 20 December 2026); its page 1.2 is published, its on-PC checks under way. WP9 (the guides on a child's own computer account) done: `f848c15`. WP4 (EBG-0190) decided by the Programme Sponsor, 20 December 2026, and committed (`6b49e4b`); post-commit reviews addressed in WP4b. Next: the builds it requires before go-live, EBG-0205 to EBG-0208, starting with the first two together. | [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] open. |
 | Next Work Package Candidate | Refreshed at ESR-0063 opening (8 December 2026). Decided by the Programme Sponsor: [[ESR-0063_ENGINEERING_SESSION_REPORT|ESR-0063]] WP1 (restore the second reviewer), then WP2 to WP5 in order; Mac visit 1 when the Mac is available. Still to place after ESR-0063: go-live WP9 clean-machine first run; the PCB-0001 re-audit; EBG-0182 and EBG-0183 (honesty); EBG-0180. Decided since: Claude for a Child (allowed, off by default); `v0.2.0` and `v0.2.1` marked superseded. EBG-0202 (High) Completed at ESR-0063 WP7. After go-live: EBG-0176 and EBG-0177 (cameras), EBG-0191 to EBG-0193. | ESR-0063 WP1 design approved; the rest candidates only. |
 | ESR-0032 Delivered Scope | See Section 4A (Current Engineering Focus) for full detail. | Restructured at ESR-0031 (Documentation Debt Discipline) to reference the single authoritative source rather than restate it independently, avoiding the previous per-session-named-row pattern (`ESR-0026 Delivered Scope`) that had itself gone stale for five sessions. |
 | GIA-BOOT Proof of Concept | Complete | Accepted as Proof of Concept; further GIA implementation deferred - blocks Knowledge Graph Phases 3-4 (EBG-0055 note). |
@@ -745,6 +745,7 @@ PST-0001 should remain concise and must not duplicate detailed controlled artefa
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 3.64 | 21 December 2026 | Claude Engineering Implementer | Current Phase and Next Required Activity: WP4 committed; the builds before go-live. |
 | 3.63 | 20 December 2026 | Claude Engineering Implementer | Next Required Activity: WP9 committed; WP4 decided; EBG-0205 to EBG-0208 next. |
 | 3.62 | 20 December 2026 | Claude Engineering Implementer | Next Required Activity: 0.2.3 released; WP9 and WP4 for approval. |
 | 3.61 | 19 December 2026 | Claude Engineering Implementer | Next Required Activity: ESR-0063 WP7b done, release 0.2.3 (WP8) for approval. |
