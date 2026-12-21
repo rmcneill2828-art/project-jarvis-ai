@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-008 |
 | Title | Engineering Implementation Package: WP8 Release 0.2.3 |
-| Version | 0.3 |
-| Status | Released (`v0.2.3`, run 50614217381); post-commit review Pass; page and on-PC checks to follow |
+| Version | 0.4 |
+| Status | Released (`v0.2.3`, run 50614217381); post-commit review Pass; page published; on-PC checks part done, one defect found (EBG-0213) |
 | Session | ESR-0063 |
 | Work Package | WP8 (EIP-ESR0063-007 D-5: the release after WP7, as its own step) |
 | Risk class | Standard (version, release workflow, public page text) |
@@ -79,7 +79,13 @@ The published sentence claims too much: after WP3, 3 of 20 test variants of one 
 - Approved through the Sponsor Approval Service (2026-12-19T18:44:08Z on `c1a10c2`); committed `666b736`; CI run 50526737119 green (the advisory WebKit job failed on its five known microphone tests).
 - **Released:** tag `v0.2.3` on `666b736`, run 50614217381, both jobs green with the installer, clean-up and voice checks. **One release with four files;** both installers downloaded and their checksums matched. This proves the release action 3.0.6 (R2).
 - **Copilot post-commit review: Pass,** no High or Medium. L1 (records behind the release): updated here. L2, L3: the on-PC checks, and the way back to 0.2.2, stay as Section 5 states them.
-- **Page 1.2** built from `666b736`: 11,611 bytes, SHA-256 `4f201c51d168c6bcd7ae9689c6a7d9ef003726c3010fe0de18df1d7ac569bebf`. To be published by the Programme Sponsor.
+- **Page 1.2** built from `666b736`: 11,611 bytes, SHA-256 `4f201c51d168c6bcd7ae9689c6a7d9ef003726c3010fe0de18df1d7ac569bebf`. Published by the Programme Sponsor; the served file's checksum matches.
+- **0.2.3 on the PC** (installed over 0.2.2 by the Programme Sponsor):
+  - the old `_MEI` folder removed at the first start (142 MB): **right**;
+  - closed while idle: no process, temporary folder or loaded model left: **right**;
+  - a long local answer in about 30 s (`qwen3.5:4b`): right, but it opens by talking about itself (EBG-0212);
+  - closed during a reply: no process or temporary folder left, but **both AI models stayed loaded: a defect** (EBG-0213, Medium). The backend was stopped by force before it could unload them;
+  - still to confirm: profiles, settings and Claude key kept; voice both ways; saving the Claude key.
 
 ---
 
@@ -87,6 +93,7 @@ The published sentence claims too much: after WP3, 3 of 20 test variants of one 
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.4 | 20 December 2026 | Claude Engineering Implementer | Page published; first on-PC checks; EBG-0212 and EBG-0213 found. |
 | 0.3 | 20 December 2026 | Claude Engineering Implementer | Released; outcome recorded. |
 | 0.2 | 19 December 2026 | Claude Engineering Implementer | Copilot implementation review addressed: the way back to 0.2.2, the release check. |
 | 0.1 | 19 December 2026 | Claude Engineering Implementer | First draft, built. |

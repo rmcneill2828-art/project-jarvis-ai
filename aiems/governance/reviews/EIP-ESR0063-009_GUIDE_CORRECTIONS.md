@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-009 |
 | Title | Engineering Implementation Package: WP9 Guide Corrections |
-| Version | 0.4 |
-| Status | Applied; Copilot re-check Conditional Pass, addressed; for the Programme Sponsor's approval |
+| Version | 0.5 |
+| Status | Approved; committed at 0.4 (`f848c15`, 20 December 2026); post-commit review Pass |
 | Session | ESR-0063 |
 | Work Package | WP9 (from the re-review of WP4, Antigravity M3) |
 | Risk class | Standard (documentation; no code) |
@@ -115,6 +115,7 @@ The documentation tests and `validate_repository.py`; one independent review; CI
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.5 | 20 December 2026 | Claude Engineering Implementer | Approved (2026-12-20T13:38:16Z on `666b736`) and committed. Copilot post-commit review Pass; its Lows taken in WP4. |
 | 0.4 | 20 December 2026 | Claude Engineering Implementer | Copilot re-check addressed. |
 | 0.3 | 20 December 2026 | Claude Engineering Implementer | The advice changed: the parent sets JARVIS up in the child's account first. |
 | 0.2 | 20 December 2026 | Claude Engineering Implementer | Copilot review addressed. |
