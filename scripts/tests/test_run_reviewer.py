@@ -130,7 +130,17 @@ def test_build_command_for_copilot_is_narrowly_scoped():
     command = run_reviewer.build_command("copilot", "Read the file x", None)
     allowed = [command[i + 1] for i, part in enumerate(command) if part == "--allow-tool"]
     assert "shell(git:*)" not in allowed and "shell(python:*)" not in allowed
-    assert command[-2:] == ["--deny-tool", "write"]
+    assert command[command.index("--deny-tool") + 1] == "write"
+
+
+def test_build_command_for_copilot_names_one_non_claude_model():
+    # EIP-ESR0063-011 C3: Copilot's default model was Claude Sonnet 5.5.
+    command = run_reviewer.build_command("copilot", "Read the file x", None)
+    models = [command[i + 1] for i, part in enumerate(command) if part == "--model"]
+    assert models == [run_reviewer.COPILOT_MODEL]
+    model = models[0].lower()
+    assert model.startswith("gpt-") and model != "auto"
+    assert not any(name in model for name in ("claude", "opus", "sonnet", "haiku"))
 
 
 def test_compose_prompt_appends_tool_rules_and_the_verdict_command():
@@ -179,6 +189,23 @@ def test_run_review_reports_a_recorded_verdict(monkeypatch, tmp_path):
 def test_run_review_detects_copilot_quota(monkeypatch, tmp_path):
     _patch_run(monkeypatch, tmp_path, "You have exceeded your monthly quota (Request ID: x)")
     assert run_reviewer.run_review("copilot", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_QUOTA
+
+
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+def test_a_withdrawn_copilot_model_stops_with_a_plain_message(monkeypatch, tmp_path, capsys, stream):
+    answer = f'Execution failed: Model "{run_reviewer.COPILOT_MODEL}" is not available.'
+    if stream == "stdout":
+        _patch_run(monkeypatch, tmp_path, answer)
+    else:
+        _patch_run(monkeypatch, tmp_path, "", stderr=answer)
+    assert run_reviewer.run_review("copilot", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_USAGE
+    assert "COPILOT_MODEL" in capsys.readouterr().out
+
+
+def test_a_review_quoting_the_withdrawn_model_answer_still_counts(monkeypatch, tmp_path):
+    answer = f'Execution failed: Model "{run_reviewer.COPILOT_MODEL}" is not available.'
+    _patch_run(monkeypatch, tmp_path, answer, transcript=_reviewer_block("Verdict: Pass."))
+    assert run_reviewer.run_review("copilot", "ESR-0061", "WP1c", "Review.", None) == run_reviewer.EXIT_OK
 
 
 def test_run_review_detects_an_antigravity_refusal_and_names_the_command(monkeypatch, tmp_path, capsys):

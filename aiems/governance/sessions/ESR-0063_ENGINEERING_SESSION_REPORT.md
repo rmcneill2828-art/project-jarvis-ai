@@ -8,7 +8,7 @@
 |-------|-------|
 | Artefact ID | ESR-0063 |
 | Title | Engineering Session Report |
-| Version | 0.16 |
+| Version | 0.17 |
 | Status | Open |
 | Owner | Programme Sponsor & Chief Engineering Advisor |
 | Classification | Internal |
@@ -72,6 +72,7 @@ Before-go-live safety: restore the second independent reviewer; stop a PIN-reset
 | WP9 | The guides on a child's own computer account (found by WP4's re-review) | [[EIP-ESR0063-009_GUIDE_CORRECTIONS|EIP-ESR0063-009]]: the published guides advised a separate account without saying that JARVIS starts afresh there with no PIN. Approved and committed (`f848c15`, 20 December 2026); Copilot post-commit review Pass |
 | WP10 | Notice a changed safety checker; close two outside settings (EBG-0205, EBG-0206, High) | [[EIP-ESR0063-010_CHECKER_INTEGRITY|EIP-ESR0063-010]]: design reviews Copilot and Antigravity Conditional Pass, Copilot re-check Conditional Pass, all addressed (v0.4); the `/api/tags` fingerprint proved unstable between Ollama versions, so the check uses the model's own identity. **Design approved by the Programme Sponsor (21 December 2026; D-1 to D-5 as recommended).** Built (v0.5): the description's licence and line-ending rules found in the build; the limit measured (15 ms typical, 47 ms slowest, under load); checked by hand with a second Ollama and a changed copy of the checker. Python 1,623 passed, Chromium 216. Copilot implementation review Conditional Pass, addressed. v0.6 (22 December 2026): the Programme Sponsor extended C8 so the knowledge graph is refused in the installed app too; the Ollama 0.9.0 test data added and the Linux check passed (1,902 passed after the review fixes). Antigravity implementation review Conditional Pass (no High), addressed: settings over several lines named as a changed checker, the screens follow the checker's own address, the data-location notice shown in first setup and in Settings. **Implementation approved by the Programme Sponsor (22 December 2026)** ; committed `ec2d183`. Post-commit reviews: Copilot Pass; Antigravity out of weekly quota, replaced by GitHub Copilot with `gpt-5.3-codex`, Conditional Pass; addressed in WP10b |
 | WP10b | WP10 post-commit fixes | [[EIP-ESR0063-010_CHECKER_INTEGRITY|EIP-ESR0063-010]] 0.7, its post-commit reviews: Rust formatting (CI), the records the reviewers named, a risk recorded, EBG-0214 registered for WebKit's existing test failures. Found: GitHub Copilot reviews ran on Claude Sonnet 5.5, not independent of the implementer; WP11 proposed |
+| WP11 | A non-Claude model for GitHub Copilot reviews (found at WP10's post-commit reviews) | [[EIP-ESR0063-011_NON_CLAUDE_COPILOT_REVIEWER|EIP-ESR0063-011]]: drafted while WP10b awaits CI (D22); D-1 `gpt-5.3-codex`, D-2 work goes on when Antigravity is out of quota, D-3 past reviews recorded, not re-run. Design review (GitHub Copilot, `gpt-5.3-codex`) Conditional Pass, addressed; **design approved by the Programme Sponsor (22 December 2026; D-1 to D-3 as recommended)**. Built; implementation review (GitHub Copilot, now on `gpt-5.3-codex` through the changed script, the live check) Conditional Pass, addressed. **Owed:** Antigravity's review of WP11, and its post-commit review of WP10 (`ec2d183`), by 29 December 2026 or this session's close (D-2) |
 | Mac visit 1 | EBG-0162, EBG-0167 checks and measurements (EIP-ESR0062-004); the safety checker's identity on the Mac (EIP-ESR0063-010 D-4, before the release that brings WP10) | When the Mac is available |
 | Session-wide | Independent repository verification, then the Programme Sponsor's baseline determination | Not started |
 
@@ -81,6 +82,7 @@ Before-go-live safety: restore the second independent reviewer; stop a PIN-reset
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.17 | 22 December 2026 | Claude Engineering Implementer | WP10b committed (`4ebcdba`); WP11 drafted. |
 | 0.16 | 22 December 2026 | Claude Engineering Implementer | WP10 committed (`ec2d183`); WP10b; GitHub Copilot's review model found to be Claude. |
 | 0.15 | 21 December 2026 | Claude Engineering Implementer | WP4b committed (`d5fe9f5`); WP10 designed, approved and built. |
 | 0.14 | 21 December 2026 | Claude Engineering Implementer | WP4 committed (`6b49e4b`); its post-commit reviews addressed in WP4b; 0.2.3's checks done; the camera design (EBG-0176) drafted with the Programme Sponsor's decisions. |

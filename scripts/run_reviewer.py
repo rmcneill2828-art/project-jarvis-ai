@@ -17,12 +17,14 @@ this script never writes findings. It:
   reaches a Windows `cmd.exe` command line (Copilot is a `.cmd` shim there);
 * runs Copilot with narrowly scoped read-only `--allow-tool` rules (ESR-0060's
   `shell(git:*)`/`shell(python:*)` also allowed `git push` and `python -c`),
-  and Antigravity headless with Gemini 4 Carbon (`ANTIGRAVITY_MODELS`) - never
-  a Claude model, so the review stays independent of the Engineering Implementer;
+  with OpenAI's model named in `COPILOT_MODEL`, and Antigravity headless with
+  Gemini 4 Carbon (`ANTIGRAVITY_MODELS`) - never a Claude model, so the review
+  stays independent of the Engineering Implementer;
 * lets one reviewer run at a time, and counts a run a success when a new
   `sender: reviewer` transcript entry appeared, whatever its output quotes;
-* otherwise says why: either tool's quota failure, or Antigravity's
-  refused-tool abort, naming the refused command so a `--resume` is one step.
+* otherwise says why: either tool's quota failure, a withdrawn Copilot model,
+  or Antigravity's refused-tool abort, naming the refused command so a
+  `--resume` is one step.
 
 Exit codes: 0 verdict recorded; 2 usage or settings problem, or another run in
 progress; 3 quota exhausted; 4 tool refused (run aborted); 5 finished, or timed
@@ -67,6 +69,15 @@ DEFAULT_LEVEL = "medium"
 RUN_TIMEOUT_SECONDS = 45 * 60
 
 EXIT_OK, EXIT_USAGE, EXIT_QUOTA, EXIT_REFUSED, EXIT_NO_VERDICT = 0, 2, 3, 4, 5
+
+# Copilot reviews with its account's default model unless told otherwise, and
+# that default was Claude Sonnet 5.5 (found 22 December 2026): a Claude model
+# reviewing the Claude Engineering Implementer is not independent. So the model
+# is always named, and is OpenAI's (EIP-ESR0063-011 D-1) - never "auto", which
+# could pick a Claude model. If GitHub withdraws it, Copilot says so and the
+# run stops with EXIT_USAGE; change this constant to a model the account offers.
+COPILOT_MODEL = "gpt-5.3-codex"
+MODEL_UNAVAILABLE_MARKER = "is not available"
 
 COPILOT_ALLOWED_TOOLS = (
     "shell(git log:*)",
@@ -144,7 +155,7 @@ def build_command(tool: str, instruction: str, resume: str | None, level: str = 
         command = ["copilot", "-p", instruction, "-s"]
         for rule in COPILOT_ALLOWED_TOOLS:
             command += ["--allow-tool", rule]
-        return command + ["--deny-tool", "write"]
+        return command + ["--deny-tool", "write", "--model", COPILOT_MODEL]
     command = ["agy"]
     if resume is not None:
         command.append("-c")
@@ -352,6 +363,11 @@ def _run_review(tool: str, session: str, wp: str, prompt: str, resume: str | Non
     if timed_out:
         print(f"{tool} ran past the time limit without recording a verdict.")
         return EXIT_NO_VERDICT
+    # Copilot's answer to a withdrawn model, on either stream (EIP-ESR0063-011 C2).
+    if tool == "copilot" and f'Model "{COPILOT_MODEL}" {MODEL_UNAVAILABLE_MARKER}' in output:
+        print(f'copilot: the review model "{COPILOT_MODEL}" is not available to this account.')
+        print("Change COPILOT_MODEL in scripts/run_reviewer.py to a model the account offers - never a Claude model.")
+        return EXIT_USAGE
     if any(marker in output.lower() for marker in QUOTA_MARKERS[tool]):
         print(f"{tool}: quota exhausted - no verdict recorded.")
         return EXIT_QUOTA
