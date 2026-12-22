@@ -2275,8 +2275,10 @@ time.sleep(60)";
             // the turn stays in flight on the slow lane. On this computer
             // because the installed app asks the safety checker only on this
             // computer (ESR-0063 WP10 C7); kept open until the test ends.
-            let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("open a silent local port");
-            let silent_endpoint = format!("http://127.0.0.1:{}", silent.local_addr().unwrap().port());
+            let silent =
+                std::net::TcpListener::bind("127.0.0.1:0").expect("open a silent local port");
+            let silent_endpoint =
+                format!("http://127.0.0.1:{}", silent.local_addr().unwrap().port());
             let mut child = Command::new(sidecar)
                 // Isolated stores, and the silent Ollama above.
                 .env("JARVIS_MEMORY_DB_PATH", scratch.join("personal.db"))

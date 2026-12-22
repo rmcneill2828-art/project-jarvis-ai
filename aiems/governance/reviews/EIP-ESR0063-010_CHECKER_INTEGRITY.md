@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-010 |
 | Title | Engineering Implementation Package: WP10 Notice a Changed Safety Checker; Close Two Outside Settings |
-| Version | 0.6 |
-| Status | **Design approved** by the Programme Sponsor (21 December 2026; D-1 to D-5 as recommended); **built**; both implementation reviews Conditional Pass and addressed; **implementation approved** by the Programme Sponsor (22 December 2026) |
+| Version | 0.7 |
+| Status | **Design approved** (21 December 2026; D-1 to D-5 as recommended); **implementation approved** (22 December 2026); committed `ec2d183`; post-commit reviews Pass and Conditional Pass, addressed in WP10b |
 | Session | ESR-0063 |
 | Work Package | WP10: EBG-0205 (B1) and EBG-0206 (B2), required before go-live (WR-ESR0063-001, D-4) |
 | Risk class | High-risk (a Child-safety control): both reviewers |
@@ -109,6 +109,7 @@ Adults and Administrators are not moderated, so nothing changes for them.
 - A model file edited in place, or a false Ollama on this computer: both need control of the computer account (WR-ESR0063-001, Section 6). A false Ollama can claim any identity.
 - Replacing the checker with a stronger one (EBG-0200), which adds its identity to C1's list.
 - Between the check and the answer the model could still be swapped. The check of the reply narrows this but does not close it.
+- **A future Ollama that fills the `system` or `messages` field by default** (Copilot post-commit L1). The genuine checker would then be named as changed. That fails closed and shows plainly: Download again, then "JARVIS needs an update", and a JARVIS update adds the new identity. Ollama's own `system`, `messages` and `projector_info` fields are empty on 0.40.6 and 0.9.0 (test data in `jarvis/tests/data/`).
 
 ---
 
@@ -212,12 +213,23 @@ Adults and Administrators are not moderated, so nothing changes for them.
 | Low 2: an Adult is shown Cancel for the checker's download; missing tests | **Fixed:** the button is shown only to an Administrator for the checker; tests added for an Adult cancelling, the screens with the conversation's Ollama stopped, and first setup |
 | Low 3: the guides say nothing about what to do while JARVIS needs an update; the role table; ESR and PST text out of date; REG-0001 line endings | **Fixed**, except the line endings: those are the working copy only; `.gitattributes` stores every text file with LF, as the index shows |
 
+**Post-commit reviews of `ec2d183` (22 December 2026).** Copilot: **Pass**, no High or Medium, three Lows. Antigravity: no verdict; its weekly Gemini allowance was used up (resets 23 December). In its place, GitHub Copilot with OpenAI's `gpt-5.3-codex`: **Conditional Pass**, one Low. That run also showed that GitHub Copilot had been reviewing with its account default, **Claude Sonnet 5.5**, so Copilot reviews were not independent of the Claude implementer; WP11 makes the reviewer script name a non-Claude model. CI: Rust's formatting check failed on Linux and macOS (one test line in `src-tauri/src/lib.rs`, formatted in WP10b); WebKit's six failures were already there at `d5fe9f5` (EBG-0214).
+
+| Finding | Disposition |
+|---|---|
+| Copilot L1: a future Ollama that fills `system` or `messages` by default would lock out the genuine checker | **Recorded** in Section 6; it fails closed and can be recovered |
+| Copilot L2: Children and safety tells any reader to install the checker under AI models | **No change:** Children and safety is shown only to an Administrator (`SettingsView.jsx`, `canChangeHouseholdSettings`) |
+| Copilot L3: REG-0001 revision 3.862 dated 21 December names this EIP's 0.6; EBG-0205 Completed while the Mac proof is open | **Fixed:** 3.862 names 0.5, the later versions have their own revision; EBG-0205 says the Mac proof is carried with Mac visit 1 |
+| GPT reviewer L: PST-0001's Current Phase still says WP10 is in review | **Fixed** |
+| CI: `cargo fmt --check` | **Fixed** (WP10b) |
+
 ---
 
 # 10. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.7 | 22 December 2026 | Claude Engineering Implementer | Approved and committed (`ec2d183`); post-commit reviews and CI recorded and addressed (WP10b, Section 9); a risk added to Section 6. |
 | 0.6 | 22 December 2026 | Claude Engineering Implementer | The Programme Sponsor's decision on C8: the knowledge graph is refused in the installed app too (Section 5A). The Ollama 0.9.0 test data and the Linux check added (Copilot Medium 2). Antigravity's implementation review addressed (Section 9). |
 | 0.5 | 21 December 2026 | Claude Engineering Implementer | Copilot's implementation review addressed (Section 9). Built. Build record added (5A): the licence and line-ending rules of the description, the measured 5-second limit, the check by hand with a second Ollama, C8's knowledge-graph note corrected. |
 | 0.4 | 21 December 2026 | Claude Engineering Implementer | Copilot re-check addressed: the whole model description is checked (no hidden instruction, examples or add-on), parameters compared exactly, unknown settings refused (D-5); proved on two Ollama versions. |
