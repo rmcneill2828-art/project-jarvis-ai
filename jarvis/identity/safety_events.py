@@ -8,6 +8,10 @@ these live here, in the identity database, and not in the audit log.
 
 Pruned by the same retention days as the activity log (`prune_older_than`,
 registered with the retention service) and deleted with the profile on erasure.
+
+"Safety checker changed" (ESR-0063 WP10 C4) describes the computer, not the
+conversation, and every turn would repeat it: it is kept at most once an hour
+for each profile, on every path that records events.
 """
 
 from __future__ import annotations
@@ -17,6 +21,10 @@ from datetime import UTC, datetime, timedelta
 
 from jarvis.identity.store import ProfileStore
 
+# Labels kept at most once an hour per profile; equal to
+# `moderation.CHECKER_CHANGED` (a test keeps the two equal).
+ONCE_AN_HOUR = frozenset({"checker_changed"})
+
 
 class SafetyEventStore:
     def __init__(self, store: ProfileStore, clock: Callable[[], datetime] | None = None) -> None:
@@ -24,10 +32,19 @@ class SafetyEventStore:
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def record(self, profile_id: str | None, category: str, direction: str) -> None:
+        now = self._clock()
         with self._store.transaction() as connection:
+            if category in ONCE_AN_HOUR:
+                since = (now - timedelta(hours=1)).isoformat()
+                recent = connection.execute(
+                    "SELECT 1 FROM safety_events WHERE profile_id IS ? AND category = ? AND at > ? LIMIT 1",
+                    (profile_id, category, since),
+                ).fetchone()
+                if recent is not None:
+                    return
             connection.execute(
                 "INSERT INTO safety_events (profile_id, category, direction, at) VALUES (?, ?, ?, ?)",
-                (profile_id, category, direction, self._clock().isoformat()),
+                (profile_id, category, direction, now.isoformat()),
             )
 
     def list_for_profile(self, profile_id: str) -> list[dict[str, str]]:

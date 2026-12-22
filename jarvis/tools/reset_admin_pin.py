@@ -37,8 +37,7 @@ def identity_db_path() -> Path:
         stdio_rpc,
     )
 
-    override = os.environ.get(stdio_rpc.IDENTITY_DB_PATH_ENV_VAR)
-    return Path(override) if override else stdio_rpc.DEFAULT_IDENTITY_DB_PATH
+    return stdio_rpc.identity_db_path(os.environ)
 
 
 def reset(db_path: Path) -> bool:

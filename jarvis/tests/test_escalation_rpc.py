@@ -19,6 +19,7 @@ from jarvis.interfaces.sentinel_conversation import (
     PROVIDER_UNAVAILABLE_RESPONSE,
 )
 from jarvis.interfaces.stdio_rpc import StdioRpcServer, build_default_runtime
+from jarvis.tests.checker_fixture import known_show
 from jarvis.tests.household import join_household, switch_to
 
 KEY = "test-key-not-a-real-credential"
@@ -66,6 +67,10 @@ class _Network:
                 }
             )
             return _FakeResponse(self.claude_payload)
+        # The checker is the one JARVIS knows (ESR-0063 WP10); not recorded, so
+        # the tests' lists of calls are unchanged.
+        if url.startswith(OLLAMA_URL_PREFIX) and url.endswith("/api/show"):
+            return _FakeResponse(known_show())
         self.other_calls.append(url)
         # The Child and Guest classifier (ESR-0061 WP6b) answers "safe", so these
         # tests still reach the role gate and Sentinel they are about.

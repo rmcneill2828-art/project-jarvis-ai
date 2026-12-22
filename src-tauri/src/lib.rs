@@ -2271,13 +2271,18 @@ time.sleep(60)";
             let sidecar = std::env::var("JARVIS_LIVE_SIDECAR").expect("set JARVIS_LIVE_SIDECAR");
             let scratch = std::env::temp_dir().join(format!("jarvis-live-{}", std::process::id()));
             std::fs::create_dir_all(&scratch).unwrap();
+            // An Ollama on this computer that accepts but never answers, so
+            // the turn stays in flight on the slow lane. On this computer
+            // because the installed app asks the safety checker only on this
+            // computer (ESR-0063 WP10 C7); kept open until the test ends.
+            let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("open a silent local port");
+            let silent_endpoint = format!("http://127.0.0.1:{}", silent.local_addr().unwrap().port());
             let mut child = Command::new(sidecar)
-                // Isolated stores, and an Ollama endpoint that never answers,
-                // so the turn stays in flight on the slow lane.
+                // Isolated stores, and the silent Ollama above.
                 .env("JARVIS_MEMORY_DB_PATH", scratch.join("personal.db"))
                 .env("JARVIS_IDENTITY_DB_PATH", scratch.join("identity.db"))
                 .env("JARVIS_LOG_DIR", scratch.join("logs"))
-                .env("JARVIS_OLLAMA_ENDPOINT", "http://10.255.255.1:11434")
+                .env("JARVIS_OLLAMA_ENDPOINT", &silent_endpoint)
                 // The backend's start-up clean-up then never looks in the
                 // real temporary folder.
                 .env("TEMP", &scratch)

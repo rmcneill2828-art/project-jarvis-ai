@@ -1,6 +1,6 @@
 # JARVIS User Guide
 
-**Version 1.6, 20 December 2026, for JARVIS Guardian Shell 0.2.3.** The PIN history (Section 4) and the Guest instructions below arrived in 0.2.2.
+**Version 1.7, 21 December 2026, for JARVIS Guardian Shell 0.2.4.** The PIN history (Section 4) and the Guest instructions below arrived in 0.2.2; the safety checker's check (Section 5) arrives in 0.2.4.
 
 JARVIS is an AI assistant that runs on your own computer. It answers with an AI model on the computer itself. It can also ask Claude, a service on the internet, but only when you confirm one question at a time. The [data map](DATA_MAP.md) lists everything JARVIS keeps; the [parents' guide](PARENTS_GUIDE.md) covers children.
 
@@ -39,7 +39,7 @@ Each person has their own profile. Only an Administrator can add one, under **Se
 | | Administrator | Adult | Child | Guest |
 |---|---|---|---|---|
 | Talk to JARVIS | Yes | Yes | Yes, with the safety checker and child-friendly answers | Yes, with the safety checker and answers kept suitable for all ages |
-| Download AI models and the voice | Yes | Yes | No | No |
+| Download AI models and the voice | Yes | Yes, except the safety checker | No | No |
 | Ask Claude | Yes | Yes | Only if an Administrator allows it and the child says they understand | Never |
 | See household notes | Yes | Yes | No | No |
 | Export data | Any profile | Their own | No | No |
@@ -75,7 +75,9 @@ To stop it happening in your JARVIS, lock the computer when you leave it, and do
 
 ## 5. AI on this computer
 
-Under **Settings, Local AI**, JARVIS shows whether Ollama is running, which model is in use, and the model it recommends for this computer. An Adult or Administrator can download and switch models. The same screen downloads the **safety checker** (Llama Guard 3), which Child and Guest profiles need: without it, they get no answers.
+Under **AI models**, JARVIS shows whether Ollama is running, which model is in use, and the model it recommends for this computer. An Adult or Administrator can download and switch models. The same screen downloads the **safety checker** (Llama Guard 3), which Child and Guest profiles need: without it, they get no answers. Only an Administrator can download the safety checker.
+
+From 0.2.4, JARVIS also checks that the safety checker is the one it knows, before every Child or Guest message. If it has been changed, Child and Guest profiles get no answers, and the screen says "The safety checker on this computer is not the one JARVIS knows" with a **Download again** button for an Administrator. If it still differs after that, the screen says "JARVIS needs an update to use this safety checker": install the newest JARVIS when one is available. Until then, Adult and Administrator profiles work as usual. In the installed app, the safety checker is always the one on this computer.
 
 The first answer after starting can take longer while the model loads.
 
@@ -114,9 +116,10 @@ Uninstalling removes the app, not your data. To remove everything, also delete J
 
 | What you see | What to do |
 |---|---|
-| "Ollama is not installed" | Install Ollama from its download page (the button in Settings, Local AI), then check again |
+| "Ollama is not installed" | Install Ollama from its download page (the button under AI models), then check again |
 | "Ollama is installed but not running" | Open Ollama, then check again |
-| A Child or Guest is told "I can't check that it is safe to answer right now" | The safety checker is missing or not running. Download it in Settings, Local AI, and make sure Ollama is running |
+| A Child or Guest is told "I can't check that it is safe to answer right now" | The safety checker is missing, not running, or not the one JARVIS knows. Look under AI models: an Administrator can download it, or download it again, there. Make sure Ollama is running |
+| "Where JARVIS keeps its information" when you sign in or during first setup | JARVIS has been told to keep its information somewhere other than the usual place for this computer account. If nobody in the household set that up, ask whoever looks after the computer to check |
 | Voice says "The files are damaged" or "Could not start" | Choose **Download again** in Settings, Voice |
 | The microphone does nothing | Allow JARVIS to use the microphone: Windows Settings, Privacy & security, Microphone; or macOS System Settings, Privacy & Security, Microphone |
 | "The monthly allowance for asking Claude has been used up" | Wait for the next month; JARVIS still answers on the computer |

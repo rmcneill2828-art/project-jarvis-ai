@@ -1,6 +1,6 @@
 # JARVIS Parents' Guide
 
-**Version 1.7, 21 December 2026, for JARVIS Guardian Shell 0.2.3.** The PIN history (Section 7) and the checker's hardening (Section 4) arrived in 0.2.2.
+**Version 1.8, 21 December 2026, for JARVIS Guardian Shell 0.2.4.** The PIN history (Section 7) and the checker's hardening (Section 4) arrived in 0.2.2; checking that the safety checker is the right one (Section 4) arrives in 0.2.4.
 
 For the Administrator of a household where a child uses JARVIS. The [user guide](USER_GUIDE.md) covers setting up; the [data map](DATA_MAP.md) lists everything JARVIS keeps; [Children and privacy](CHILDREN_AND_PRIVACY.md) is the public summary.
 
@@ -11,7 +11,7 @@ For the Administrator of a household where a child uses JARVIS. The [user guide]
 ## 1. Before a child uses JARVIS
 
 1. **Set the Administrator PIN** (Settings, Administrator PIN). Until it is set, the household rules are not enforced: anyone can switch to any profile.
-2. **Download the safety checker** (Settings, Local AI). Without it, a Child profile gets no answers at all, only "I can't check that it is safe to answer right now, so please ask a grown-up."
+2. **Download the safety checker** (AI models; only an Administrator can). Without it, a Child profile gets no answers at all, only "I can't check that it is safe to answer right now, so please ask a grown-up."
 3. **Give the child a Child profile** (Settings, Add a profile). JARVIS needs only a name; use a first name or a nickname.
 4. Lock the computer when you leave it. The PIN is a lock inside JARVIS, not on the computer's files.
 
@@ -55,6 +55,10 @@ When it stops something, the child sees a fixed reply, never a made-up one:
 * about self-harm: a reply that suggests talking to a parent, carer or teacher, gives **Childline, free, on 0800 1111**, and says to call **999** if anyone is in danger.
 
 If the checker is missing, not running or too slow, JARVIS **does not answer** rather than answer unchecked.
+
+**From 0.2.4, JARVIS checks that the safety checker is the right one.** Before every Child or Guest message, JARVIS asks Ollama to describe the safety checker it holds, and compares that with the one JARVIS knows. If it has been changed, for example by another program, a website or a person, JARVIS does not answer: the child sees the usual "I can't check that it is safe to answer right now" reply and is told nothing more. Children and safety records "Not checked: the safety checker on this computer had been changed", at most once an hour, and an Administrator is warned on signing in. To fix it, sign in as the Administrator and choose **Download again** under AI models. If the safety checker still differs after that, its publisher has changed it, and JARVIS needs an update before it can use it: install the newest JARVIS when one is available. Until then, Adult and Administrator profiles work as usual, and Child and Guest profiles get no answers. This check cannot stop someone who controls the computer account itself: they could change Ollama too (Section 1).
+
+**If you see "Where JARVIS keeps its information"** when you sign in or during first setup (Settings also says so, under Your data), JARVIS has been told to keep its information somewhere other than the usual place for this computer account. If you did not set that up, treat it like the warning signs in Section 1: JARVIS may have been changed without you.
 
 **Its limits, plainly:**
 

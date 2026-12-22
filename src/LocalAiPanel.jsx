@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { ADDRESS_IGNORED_TEXT, CHECKER_ADMIN_ROLE, checkerState, offerLabel } from "./checkerState.js";
 
 // Local AI setup (ESR-0061 WP3c, EIP-ESR0061-003 6.9): is Ollama there, which
 // model suits this computer, and fetching it. Functional and tested, not
@@ -25,6 +26,8 @@ export function LocalAiPanel({ activeProfile, pullProgress, pullFinished, useWhe
   const ownRef = useRef(null);
   const useWhenDone = useWhenDoneRef ?? ownRef;
   const canManage = MANAGER_ROLES.includes(activeProfile?.role);
+  // Only an Administrator downloads the safety checker (ESR-0063 WP10 D-2).
+  const canManageChecker = activeProfile?.role === CHECKER_ADMIN_ROLE;
 
   const refresh = useCallback(() => {
     setError(null);
@@ -94,6 +97,8 @@ export function LocalAiPanel({ activeProfile, pullProgress, pullFinished, useWhe
     invoke("open_ollama_download_page").catch((failure) => setError(String(failure)));
   };
 
+  const checker = checkerState(recommendation?.classifier);
+  const checkerOffer = offerLabel(checker.offer);
   const primary = recommendation?.primary;
   const fallback = recommendation?.fallback;
   const active = status?.activeModel;
@@ -189,33 +194,41 @@ export function LocalAiPanel({ activeProfile, pullProgress, pullFinished, useWhe
               {fallback && modelAction(fallback, true)}
             </>
           )}
-          {recommendation?.classifier && (
-            // The safety checker for Child and Guest profiles (ESR-0061 WP6b). It is
-            // downloaded like a model but never answers; without it, a Child or
-            // Guest is told to ask a grown-up instead of being answered.
-            <div className="local-ai-model local-ai-classifier" data-testid="safety-checker">
-              <p>
-                <strong>Safety checker for Child and Guest profiles:</strong> {recommendation.classifier.label},{" "}
-                {recommendation.classifier.downloadGb} GB to download.
-              </p>
-              <p className="local-ai-note">
-                {recommendation.classifier.note} Without it, JARVIS does not answer a Child or Guest profile: it asks
-                them to ask a grown-up.
-              </p>
-              {recommendation.classifier.installed ? (
-                <p role="status">Installed</p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => startDownload(recommendation.classifier.tag, false)}
-                  disabled={!canManage || busy || downloading}
-                >
-                  Download safety checker
-                </button>
-              )}
-            </div>
-          )}
           {!canManage && <p className="local-ai-note">Only an Administrator or Adult profile can download or change models.</p>}
+        </div>
+      )}
+      {recommendation?.classifier && (
+        // The safety checker for Child and Guest profiles (ESR-0061 WP6b). Shown
+        // whether or not the conversation's Ollama is running: in the installed
+        // app the checker may use another address (WP10 C7; Antigravity M2). It is
+        // downloaded like a model but never answers; without it, a Child or
+        // Guest is told to ask a grown-up instead of being answered.
+        <div className="local-ai-model local-ai-classifier" data-testid="safety-checker">
+          <p>
+            <strong>Safety checker for Child and Guest profiles:</strong> {recommendation.classifier.label},{" "}
+            {recommendation.classifier.downloadGb} GB to download.
+          </p>
+          <p className="local-ai-note">
+            {recommendation.classifier.note} Without it, JARVIS does not answer a Child or Guest profile: it asks
+            them to ask a grown-up.
+          </p>
+          {/* WP10 C5: what the checker is, by identity, not name. */}
+          <p role={checker.problem ? "alert" : "status"} className={checker.problem ? "conversation-error" : undefined}>
+            {checker.text}
+          </p>
+          {recommendation.classifier.addressIgnored && <p className="local-ai-note">{ADDRESS_IGNORED_TEXT}</p>}
+          {checkerOffer &&
+            (canManageChecker ? (
+              <button
+                type="button"
+                onClick={() => startDownload(recommendation.classifier.tag, false)}
+                disabled={busy || downloading}
+              >
+                {checkerOffer}
+              </button>
+            ) : (
+              <p className="local-ai-note">Only an Administrator can download the safety checker.</p>
+            ))}
         </div>
       )}
       {downloading && (
@@ -232,7 +245,7 @@ export function LocalAiPanel({ activeProfile, pullProgress, pullFinished, useWhe
             <div className="local-ai-bar-fill" style={{ width: `${percent(live)}%` }} />
           </div>
           <p>{percent(live)}%</p>
-          {canManage && (
+          {canManage && (live.model !== (status?.classifier?.model ?? recommendation?.classifier?.tag) || canManageChecker) && (
             <button type="button" onClick={cancelDownload}>
               Cancel download
             </button>

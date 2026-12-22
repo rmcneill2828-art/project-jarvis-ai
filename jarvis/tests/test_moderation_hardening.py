@@ -33,6 +33,7 @@ from jarvis.interfaces.moderation import (
     split_message_spans,
     strip_checker_imitation,
 )
+from jarvis.tests.checker_fixture import with_known_checker
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -66,7 +67,9 @@ class _Classifier:
 
 
 def _service(classifier):
-    return ModerationService("http://127.0.0.1:11434", transport=classifier)
+    # The checker is the one JARVIS knows (ESR-0063 WP10); `/api/show` is
+    # answered outside the fake, so its record of calls is unchanged.
+    return ModerationService("http://127.0.0.1:11434", transport=with_known_checker(classifier))
 
 
 # --- H1: pieces --------------------------------------------------------------------------------------
@@ -325,7 +328,7 @@ class _Ollama:
 
 def test_the_warm_up_loads_both_models_with_the_options_real_requests_use():
     ollama = _Ollama()
-    moderation = ModerationService("http://127.0.0.1:11434", transport=ollama)
+    moderation = ModerationService("http://127.0.0.1:11434", transport=with_known_checker(ollama))
     warmup = ModelWarmup("http://127.0.0.1:11434", lambda: "qwen3.5:4b", moderation, transport=ollama, start_thread=lambda target: target())
     assert warmup.start() is True
     assert warmup.state == READY
@@ -348,7 +351,7 @@ def test_a_second_start_during_a_load_does_nothing_and_a_failure_is_reported():
 
 def test_closing_lets_the_models_go():
     ollama = _Ollama()
-    moderation = ModerationService("http://127.0.0.1:11434", transport=ollama)
+    moderation = ModerationService("http://127.0.0.1:11434", transport=with_known_checker(ollama))
     warmup = ModelWarmup("http://127.0.0.1:11434", lambda: "qwen3.5:4b", moderation, transport=ollama, start_thread=lambda target: target())
     warmup.start()
     ollama.bodies.clear()

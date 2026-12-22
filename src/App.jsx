@@ -24,6 +24,7 @@ import { VoicePanel } from "./VoicePanel.jsx";
 import { PresenceOrb } from "./PresenceOrb.jsx";
 import { FirstRun } from "./FirstRun.jsx";
 import { PinDialog, PinNotices } from "./AdminPin.jsx";
+import { CHECKER_ADMIN_ROLE, checkerState } from "./checkerState.js";
 import { ChildAcknowledgementCard } from "./ChildConsent.jsx";
 import { ChildFirstUse } from "./ChildDisclosure.jsx";
 
@@ -699,6 +700,34 @@ export function App() {
     };
   }, [activeProfile?.id, claudeStatusVersion]);
 
+  // ESR-0063 WP10 C9: whether JARVIS's data may not be where the household
+  // expects. platform.status answers only for an Adult or Administrator, or
+  // before any profile exists (first setup, where a redirected data folder
+  // shows first; Antigravity M3), so it is asked again whenever the profile
+  // changes. A yes or no, never the place.
+  const [unusualDataLocation, setUnusualDataLocation] = useState(false);
+  const [dataNoticeDismissed, setDataNoticeDismissed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setDataNoticeDismissed(false);
+    invoke("platform_status")
+      .then((status) => {
+        if (!cancelled) setUnusualDataLocation(Boolean(status?.unusualDataLocation));
+      })
+      .catch(() => {
+        if (!cancelled) setUnusualDataLocation(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProfile?.id]);
+
+  // ESR-0063 WP10 C5: an Administrator is warned about the safety checker at
+  // sign-in, and at start when already signed in (the status below is re-read
+  // on both). Dismissed until the profile changes.
+  const [checkerWarningDismissed, setCheckerWarningDismissed] = useState(false);
+  useEffect(() => setCheckerWarningDismissed(false), [activeProfile?.id]);
+
   // Re-read when the profile changes and when a download ends, so the list says
   // Ready as soon as the chosen model is there.
   const pullFinishedAt = pullFinished?.at ?? null;
@@ -1373,6 +1402,50 @@ export function App() {
           </div>
         )}
 
+        {activeProfile?.role === CHECKER_ADMIN_ROLE &&
+          checkerState(ollamaStatus?.classifier).problem &&
+          !checkerWarningDismissed &&
+          !setupOpen && (
+            <div className="profile-banner">
+              <section
+                className="settings-card pin-notices"
+                aria-labelledby="checker-warning-heading"
+                role="region"
+                data-testid="checker-warning"
+              >
+                <h2 id="checker-warning-heading">About the safety checker</h2>
+                <p>{checkerState(ollamaStatus.classifier).text} You can see more under AI models.</p>
+                <div className="settings-actions">
+                  <button type="button" onClick={() => setCheckerWarningDismissed(true)}>
+                    Dismiss
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
+
+        {unusualDataLocation && !dataNoticeDismissed && (
+          <div className="profile-banner">
+            <section
+              className="settings-card pin-notices"
+              aria-labelledby="data-location-heading"
+              role="region"
+              data-testid="data-location-notice"
+            >
+              <h2 id="data-location-heading">Where JARVIS keeps its information</h2>
+              <p>
+                JARVIS has been told to keep its information somewhere other than the usual place for this computer
+                account. If nobody in your household set that up, ask whoever looks after this computer to check.
+              </p>
+              <div className="settings-actions">
+                <button type="button" onClick={() => setDataNoticeDismissed(true)}>
+                  Dismiss
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
         {currentView === "setup" && (
           <FirstRun
             activeProfile={activeProfile}
@@ -1530,6 +1603,7 @@ export function App() {
               <p className="view-lede">What an Administrator decides for the household, and what JARVIS does with your data.</p>
               <SettingsView
                 role={role}
+                unusualDataLocation={unusualDataLocation}
                 onRunSetup={() => setSetupSession("again")}
                 onKeyChanged={() => setClaudeStatusVersion((value) => value + 1)}
                 profiles={profiles}

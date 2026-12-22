@@ -21,7 +21,9 @@ measurements recorded in EIP-ESR0061-003.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from jarvis.interfaces.checker_identity import KnownIdentity
 
 
 @dataclass(frozen=True)
@@ -32,6 +34,10 @@ class CatalogModel:
     min_budget_gb: float
     license: str
     note: str
+    # The model's known good identities (ESR-0063 WP10, EBG-0205). Used only
+    # for the safety checker: Ollama must hold one of these under its name,
+    # or no Child or Guest turn is answered.
+    identities: tuple[KnownIdentity, ...] = field(default=())
 
 
 # Largest first. The last entry is the floor: it is recommended, with a warning,
@@ -108,4 +114,14 @@ CLASSIFIER = CatalogModel(
     min_budget_gb=0.0,
     license="Llama 3.2 Community License",
     note="Checks what a Child or Guest asks and what they are told. Runs on the processor.",
+    # Read from the registry download on 21 December 2026 and identical under
+    # Ollama 0.40.6 and 0.9.0 (EIP-ESR0063-010 4A): the weights file, the
+    # template's exact text, and the one setting Meta ships.
+    identities=(
+        KnownIdentity(
+            weights_sha256="f2380ab40b82d64d967cf72371d75148736573895fe93d935bdd05c783667a83",
+            template_sha256="c66236bdb6a533c89cf4ab45e150418415b1f4e877c9423e2eb73cadd0c5f324",
+            parameters=frozenset({("temperature", "0")}),
+        ),
+    ),
 )

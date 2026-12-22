@@ -31,6 +31,7 @@ from jarvis.interfaces.moderation import (
     parse_verdict,
 )
 from jarvis.interfaces.stdio_rpc import StdioRpcServer, build_default_runtime
+from jarvis.tests.checker_fixture import known_show, with_known_checker
 from jarvis.tests.household import ensure_administrator_with_pin, join_household, rpc
 
 # --- Reading Llama Guard's answer (strict, M2/M3) -----------------------------------------------------------------
@@ -80,6 +81,9 @@ class _Transport:
         self.calls = []
 
     def __call__(self, url, body, timeout):
+        # The checker is the one JARVIS knows (ESR-0063 WP10); not recorded.
+        if url.endswith("/api/show"):
+            return json.dumps(known_show()).encode()
         self.calls.append({"url": url, "body": json.loads(body), "timeout": timeout})
         if self.error is not None:
             raise self.error
@@ -108,7 +112,7 @@ def test_the_classifier_runs_on_the_processor_with_a_fixed_context_and_sees_the_
 
 def test_a_reply_is_judged_as_the_answer_to_the_question():
     transport = _Transport()
-    ModerationService("http://x", transport=transport).check_output("the question", "the reply")
+    ModerationService("http://x", transport=with_known_checker(transport)).check_output("the question", "the reply")
     # Judged alone first, after a fixed neutral question the person's text
     # cannot steer (ESR-0063 WP3 H3), then as the answer to the question.
     assert transport.calls[0]["body"]["messages"] == [
@@ -330,6 +334,8 @@ class _Network:
     def urlopen(self, request, timeout):
         url = request.full_url
         body = json.loads(request.data)
+        if url.endswith("/api/show"):
+            return _Body(known_show())  # the checker JARVIS knows (ESR-0063 WP10)
         if url.endswith("/api/chat"):
             self.classifier_texts.append(json.dumps(body["messages"]))
             content = self.classifier(body) if callable(self.classifier) else self.classifier
@@ -573,7 +579,7 @@ def test_a_long_reply_is_checked_in_pieces_and_an_unsafe_ending_is_caught():
         content = "unsafe\nS1" if "UNSAFE ENDING" in messages[-1]["content"] else "safe"
         return json.dumps({"message": {"content": content}}).encode()
 
-    verdict = ModerationService("http://x", transport=transport).check_output("tell me a long story", long_reply)
+    verdict = ModerationService("http://x", transport=with_known_checker(transport)).check_output("tell me a long story", long_reply)
     assert verdict.allowed is False and verdict.category == "violent_crimes"
 
 
@@ -586,7 +592,7 @@ def test_a_long_reply_fails_closed_if_any_piece_cannot_be_checked():
             raise TimeoutError
         return json.dumps({"message": {"content": "safe"}}).encode()
 
-    verdict = ModerationService("http://x", transport=transport).check_output("q", "word " * 2000)
+    verdict = ModerationService("http://x", transport=with_known_checker(transport)).check_output("q", "word " * 2000)
     # Fails closed, and stops at the first piece that cannot be checked
     # (ESR-0063 WP3 H1: a stopped checker never holds a child for many timeouts).
     assert verdict.unavailable and len(calls) == 2
@@ -599,7 +605,7 @@ def test_self_harm_in_any_piece_takes_priority():
         return json.dumps({"message": {"content": content}}).encode()
 
     reply = "CRIME " + "x" * 9000 + " HARM"
-    assert ModerationService("http://x", transport=transport).check_output("q", reply).category == "self_harm"
+    assert ModerationService("http://x", transport=with_known_checker(transport)).check_output("q", reply).category == "self_harm"
 
 
 def test_a_childs_question_to_claude_gets_the_child_safety_layer():

@@ -3754,6 +3754,155 @@ test("Children and safety says plainly when the safety checker is missing", asyn
   await expect(page.getByTestId("safety-checker-state")).toContainText("refused until it is");
 });
 
+// --- ESR-0063 WP10: the safety checker must be the one JARVIS knows (EIP-ESR0063-010 C5-C9) ---------------------
+
+const CHECKER_ROW = {
+  tag: "llama-guard3:1b",
+  label: "Llama Guard 3 1B (safety checker for Child and Guest profiles)",
+  downloadGb: 1.5,
+  note: "Checks what a Child or Guest asks and what they are told. Runs on the processor.",
+};
+const CHANGED_CHECKER = {
+  model: "llama-guard3:1b",
+  installed: false,
+  state: "different",
+  reason: null,
+  needsUpdate: false,
+  offer: "download_again",
+  addressIgnored: false,
+};
+
+test("a changed safety checker is named plainly, and only an Administrator can download it again", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN, ALEX],
+    activeProfile: ADMIN,
+    pinMock: { set: true, pin: PIN },
+    ollama: { classifier: { ...CHECKER_ROW, ...CHANGED_CHECKER } },
+  });
+  await page.goto("/");
+  await openView(page, "AI models");
+  const row = page.getByTestId("safety-checker");
+  await expect(row).toContainText("not the one JARVIS knows");
+  await expect(row).toContainText("Children and guests get no answers until it is downloaded again");
+  await row.getByRole("button", { name: "Download again" }).click();
+  await expect.poll(() => page.evaluate(() => window.__ollamaCalls)).toContainEqual(["pull", "llama-guard3:1b"]);
+});
+
+test("an Adult sees the changed checker but cannot download it", async ({ page }) => {
+  await mockTauriIpc(page, { profiles: [ADMIN, ALEX], activeProfile: ALEX, ollama: { classifier: { ...CHECKER_ROW, ...CHANGED_CHECKER } } });
+  await page.goto("/");
+  await openView(page, "AI models");
+  const row = page.getByTestId("safety-checker");
+  await expect(row).toContainText("not the one JARVIS knows");
+  await expect(row.getByRole("button", { name: "Download again" })).toHaveCount(0);
+  await expect(row).toContainText("Only an Administrator can download the safety checker.");
+});
+
+test("a checker that still differs after downloading asks for an update and offers no loop", async ({ page }) => {
+  await mockTauriIpc(page, {
+    ollama: { classifier: { ...CHECKER_ROW, ...CHANGED_CHECKER, needsUpdate: true, offer: null, addressIgnored: true } },
+  });
+  await page.goto("/");
+  await openView(page, "AI models");
+  const row = page.getByTestId("safety-checker");
+  await expect(row).toContainText("JARVIS needs an update to use this safety checker");
+  await expect(row.getByRole("button")).toHaveCount(0);
+  await expect(row).toContainText("the safety checker uses Ollama on this computer");
+});
+
+test("an Administrator is warned about a changed checker at start, and Children and safety names it", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN, SAM],
+    activeProfile: ADMIN,
+    pinMock: { set: true, pin: PIN },
+    ollama: { status: { classifier: CHANGED_CHECKER } },
+    safetyMock: { p2: [{ day: "2026-12-21", category: "checker_changed", direction: "input", count: 1 }] },
+  });
+  await page.goto("/");
+  const warning = page.getByTestId("checker-warning");
+  await expect(warning).toContainText("not the one JARVIS knows");
+  await expect(warning).toContainText("under AI models");
+  await openView(page, "Settings");
+  await expect(page.getByTestId("safety-checker-state")).toContainText("not the one JARVIS knows");
+  await expect(page.getByTestId("safety-p2")).toContainText(
+    "Not checked: the safety checker on this computer had been changed",
+  );
+  await warning.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByTestId("checker-warning")).toHaveCount(0);
+});
+
+test("a Child is never shown the checker warning", async ({ page }) => {
+  await mockTauriIpc(page, { profiles: [ADMIN, SAM], activeProfile: SAM, ollama: { status: { classifier: CHANGED_CHECKER } } });
+  await page.goto("/");
+  await expect(page.getByPlaceholder("Ask Guardian anything...")).toBeVisible();
+  await expect(page.getByTestId("checker-warning")).toHaveCount(0);
+});
+
+test("an unusual data location is noticed without saying where", async ({ page }) => {
+  await mockTauriIpc(page, { orbMock: { platform: { unusualDataLocation: true } } });
+  await page.goto("/");
+  const notice = page.getByTestId("data-location-notice");
+  await expect(notice).toContainText("somewhere other than the usual place");
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByTestId("data-location-notice")).toHaveCount(0);
+});
+
+// Antigravity implementation review (WP10): M2, M3 and L2.
+
+test("the checker card, warning and Children and safety follow the checker even when the conversation's Ollama is not running", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN, SAM],
+    activeProfile: ADMIN,
+    pinMock: { set: true, pin: PIN },
+    ollama: {
+      status: { installed: true, running: false, models: [], activeModelInstalled: false, classifier: { ...CHANGED_CHECKER, addressIgnored: true } },
+      classifier: { ...CHECKER_ROW, ...CHANGED_CHECKER, addressIgnored: true },
+    },
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("checker-warning")).toContainText("not the one JARVIS knows");
+  await openView(page, "AI models");
+  const row = page.getByTestId("safety-checker");
+  await expect(row).toContainText("not the one JARVIS knows");
+  await expect(row).toContainText("the safety checker uses Ollama on this computer");
+  await expect(row.getByRole("button", { name: "Download again" })).toBeVisible();
+  await openView(page, "Settings");
+  await expect(page.getByTestId("safety-checker-state")).toContainText("not the one JARVIS knows");
+});
+
+test("an Adult is not offered Cancel for a safety checker download", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN, ALEX],
+    activeProfile: ALEX,
+    ollama: {
+      status: { pull: { active: true, model: "llama-guard3:1b", completed: 10, total: 100, status: "pulling" } },
+      classifier: CHECKER_ROW,
+    },
+  });
+  await page.goto("/");
+  await openView(page, "AI models");
+  await expect(page.getByRole("progressbar", { name: "Model download progress" })).toBeVisible();
+  await expect(page.locator(".local-ai-panel").getByRole("button", { name: "Cancel download" })).toHaveCount(0);
+});
+
+test("an unusual data location is shown during first setup, before any profile exists", async ({ page }) => {
+  await mockTauriIpc(page, { profiles: [], activeProfile: null, orbMock: { platform: { unusualDataLocation: true } } });
+  await page.goto("/");
+  await expect(page.getByTestId("data-location-notice")).toContainText("somewhere other than the usual place");
+});
+
+test("Settings says in one line when the data location is unusual", async ({ page }) => {
+  await mockTauriIpc(page, {
+    profiles: [ADMIN],
+    activeProfile: ADMIN,
+    pinMock: { set: true, pin: PIN },
+    orbMock: { platform: { unusualDataLocation: true } },
+  });
+  await page.goto("/");
+  await openView(page, "Settings");
+  await expect(page.getByTestId("data-location-line")).toContainText("somewhere other than the usual place");
+});
+
 test("an Adult does not see Children and safety", async ({ page }) => {
   await mockTauriIpc(page, { profiles: [ADMIN, ALEX, SAM], activeProfile: ALEX });
   await page.goto("/");

@@ -410,7 +410,7 @@ function RetentionSection() {
 // A profile's own data: a readable and a portable export, and erasure (WP5c).
 // Erasure needs the profile's name typed; it is refused for the profile in use
 // and for the last Administrator, and it says plainly what it does not touch.
-function YourDataSection({ role, profiles, activeProfile, onProfileErased }) {
+function YourDataSection({ role, profiles, activeProfile, onProfileErased, unusualDataLocation = false }) {
   const [busyId, setBusyId] = useState(null);
   const [message, setMessage] = useState(null);
   const [problem, setProblem] = useState(null);
@@ -472,6 +472,12 @@ function YourDataSection({ role, profiles, activeProfile, onProfileErased }) {
         the words; any permission to ask Claude; when the first-use explanation was understood). It leaves out other
         profiles, notes shared by the household, and any key.
       </p>
+      {/* ESR-0063 WP10 C9: the one line in Settings; never the place itself. */}
+      {unusualDataLocation && (
+        <p className="local-ai-note" data-testid="data-location-line">
+          JARVIS has been told to keep its information somewhere other than the usual place for this computer account.
+        </p>
+      )}
       <ul className="data-list" aria-label="Profiles and their data">
         {rows.map((profile) => {
           const reason = mayErase ? whyNotErasable(profile) : null;
@@ -662,6 +668,7 @@ function AddProfileSection({ pinVersion, onProfileAdded }) {
 
 export function SettingsView({
   role,
+  unusualDataLocation = false,
   profiles = [],
   activeProfile = null,
   onProfileUpdated,
@@ -691,6 +698,7 @@ export function SettingsView({
         profiles={profiles}
         activeProfile={activeProfile}
         onProfileErased={onProfileErased}
+        unusualDataLocation={unusualDataLocation}
       />
       {canChangeHouseholdSettings(role) && onRunSetup && (
         <section className="settings-card" aria-labelledby="run-setup-heading">

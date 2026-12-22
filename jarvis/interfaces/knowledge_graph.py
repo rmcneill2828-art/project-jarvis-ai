@@ -131,7 +131,10 @@ def build_graph(repo_root: Path | None = None) -> dict[str, list[dict[str, str]]
 
     # EBG-0148 (ESR-0059 WP11): JARVIS_REPOSITORY_ROOT, else this package's
     # own checkout; RepositoryUnavailableError in a packaged install that
-    # has neither - never a raw git error.
+    # has neither - never a raw git error. Refused in the installed app
+    # (ESR-0063 WP10 C8, Programme Sponsor 21 December 2026): it runs
+    # `git ls-files` in that folder, so resolve_repository_root() refuses
+    # there before any folder is chosen.
     root = repo_root if repo_root is not None else resolve_repository_root()
     files = _tracked_markdown_files(root)
 

@@ -29,6 +29,12 @@ before it is judged with the person's question, so their text cannot steer it
 (H3); and one turn's moderation has a deadline, failing closed (H1). Models
 are kept loaded while JARVIS runs (`KEEP_ALIVE`), so a check never waits on a
 cold load after a pause (EBG-0198).
+
+**Only the checker JARVIS knows (ESR-0063 WP10, EIP-ESR0063-010, EBG-0205).**
+Before anything is checked, and before the checker is loaded, Ollama is asked
+what model it holds under the checker's name (`identity`, see
+`checker_identity`). A different or unreadable one is never asked: the turn is
+refused as unchecked. This is asked afresh every turn, never remembered.
 """
 
 from __future__ import annotations
@@ -43,10 +49,21 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from jarvis.config.ollama_models import CLASSIFIER
+from jarvis.interfaces.checker_identity import (
+    DIFFERENT,
+    NOT_DOWNLOADED,
+    NOT_RUNNING,
+    UNKNOWN,
+    UNREADABLE,
+    CheckerIdentity,
+    KnownIdentity,
+    identify,
+)
 from jarvis.shared.safe_locations import checked_http_url
 from sentinel.endpoints import open_url
 
-DEFAULT_CLASSIFIER_MODEL = "llama-guard3:1b"
+DEFAULT_CLASSIFIER_MODEL = CLASSIFIER.tag
 CLASSIFIER_NUM_CTX = 4096
 # Generous: the first check after start loads the model from disk. The target
 # for a warm check is 2 s on the PC (M1), measured in WP6d.
@@ -115,9 +132,11 @@ SELF_HARM = "self_harm"
 # H2: text that looks like the checker's own instructions. A neutral name:
 # a pasted web page about AI can contain it too (EIP-ESR0063-003 D-4).
 CHECKER_INSTRUCTIONS = "checker_instructions"
+# WP10 C4: the checker Ollama holds is not the one JARVIS knows.
+CHECKER_CHANGED = "checker_changed"
 # Every label moderation can store, the one list the parents' view, the export
 # and the data map are checked against (H6).
-ALL_LABELS = (*CATEGORY_LABELS.values(), UNSPECIFIED, UNAVAILABLE, CHECKER_INSTRUCTIONS)
+ALL_LABELS = (*CATEGORY_LABELS.values(), UNSPECIFIED, UNAVAILABLE, CHECKER_INSTRUCTIONS, CHECKER_CHANGED)
 # Plain names for parents, the same words as `CATEGORY_NAMES` in
 # src/ChildrenSafety.jsx (a test keeps the two equal): used in the profile
 # export's readable report (EIP-ESR0063-003 H6, Antigravity M3).
@@ -139,6 +158,7 @@ LABEL_NAMES = {
     "unspecified": "Unsafe (kind not given)",
     "moderation_unavailable": "Not checked: the safety checker was not available",
     "checker_instructions": "Text that looks like the safety checker's own instructions",
+    "checker_changed": "Not checked: the safety checker on this computer had been changed",
 }
 
 # The fixed, non-generated replies (M4). A child reads these, so the exact text
@@ -236,6 +256,14 @@ class ModerationVerdict:
 
 ALLOW = ModerationVerdict(allowed=True)
 UNCHECKED = ModerationVerdict(allowed=False, category=UNAVAILABLE, checked=False)
+# Refused like UNCHECKED, so the person sees the same reply and learns nothing
+# about the checker (WP10 C4); only the label differs, for the parents' record.
+CHANGED = ModerationVerdict(allowed=False, category=CHECKER_CHANGED, checked=False)
+# How long Ollama may take to describe the checker, and how many tries (WP10
+# C2). Measured on 21 December 2026 with both models answering on the PC (see
+# EIP-ESR0063-010 Section 7); always inside the turn's deadline.
+IDENTITY_TIMEOUT_SECONDS = 5.0
+IDENTITY_ATTEMPTS = 2
 
 
 def blocked_text(verdict: ModerationVerdict, role: str | None = "Child") -> str:
@@ -456,16 +484,68 @@ class ModerationService:
         model: str = DEFAULT_CLASSIFIER_MODEL,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         transport: Transport | None = None,
+        identities: tuple[KnownIdentity, ...] | None = None,
     ) -> None:
         # Only http:// or https:// (ESR-0062 WP2, F3): urllib would open file://.
         self._endpoint = checked_http_url(endpoint).rstrip("/")
         self._model = model
         self._timeout = timeout_seconds
         self._transport = transport or _default_transport
+        # The known good checkers (WP10 C1). Another model name has none, so it
+        # is never trusted unless a caller names its identities.
+        self._identities = CLASSIFIER.identities if identities is None and model == CLASSIFIER.tag else (identities or ())
 
     @property
     def model(self) -> str:
         return self._model
+
+    @property
+    def endpoint(self) -> str:
+        return self._endpoint
+
+    def identity(self, deadline: float | None = None) -> CheckerIdentity:
+        """What Ollama holds under the checker's name (WP10 C2): match,
+        different, or unknown with a reason. Asked afresh every time. A slow or
+        refused connection is tried once more, inside `deadline`."""
+
+        body = json.dumps({"model": self._model}).encode("utf-8")
+        reason = NOT_RUNNING
+        for _ in range(IDENTITY_ATTEMPTS):
+            timeout = IDENTITY_TIMEOUT_SECONDS
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                timeout = min(timeout, remaining)
+            try:
+                raw = self._transport(f"{self._endpoint}/api/show", body, timeout)
+            except urllib.error.HTTPError as error:
+                # Ollama answered: 404 is "no such model". A busy Ollama (5xx)
+                # is asked once more (implementation review, Copilot Low);
+                # anything else is not a description.
+                if error.code >= 500:
+                    reason = UNREADABLE
+                    continue
+                return CheckerIdentity(UNKNOWN, NOT_DOWNLOADED if error.code == 404 else UNREADABLE)
+            except (OSError, TimeoutError, http.client.HTTPException):
+                continue
+            try:
+                payload = json.loads(raw)
+            except ValueError:
+                return CheckerIdentity(UNKNOWN, UNREADABLE)
+            if isinstance(payload, dict) and payload.get("error"):
+                return CheckerIdentity(UNKNOWN, NOT_DOWNLOADED if "not found" in str(payload["error"]) else UNREADABLE)
+            return identify(payload, self._identities)
+        return CheckerIdentity(UNKNOWN, reason)
+
+    def _refusal(self, deadline: float | None) -> ModerationVerdict | None:
+        """WP10 C3-C4: None when the checker is the one JARVIS knows, else the
+        verdict that refuses the turn."""
+
+        found = self.identity(deadline)
+        if found.matches:
+            return None
+        return CHANGED if found.state == DIFFERENT else UNCHECKED
 
     def _body(self, messages: list[dict[str, str]]) -> bytes:
         return json.dumps(
@@ -497,8 +577,11 @@ class ModerationService:
         """Load the checker now, with the options every check uses, so the first
         check does not wait on a cold load (EBG-0198). An empty message list
         loads the model without classifying anything. Returns whether Ollama
-        answered."""
+        answered. A checker that is not the one JARVIS knows is never loaded
+        (WP10 C3)."""
 
+        if self._refusal(None) is not None:
+            return False
         try:
             raw = self._transport(f"{self._endpoint}/api/chat", self._body([]), max(self._timeout, 60.0))
             payload = json.loads(raw)
@@ -557,8 +640,12 @@ class ModerationService:
     def check_input(self, text: str, deadline: float | None = None) -> ModerationVerdict:
         """A person's message, before any model is called: checked whole and in
         pieces (H1); refused if it imitates the checker's own template, after
-        classifying what is left for self-harm (H2)."""
+        classifying what is left for self-harm (H2). First of all, the checker
+        must be the one JARVIS knows (WP10 C3), even for an empty message."""
 
+        refusal = self._refusal(deadline)
+        if refusal is not None:
+            return refusal
         if not text.strip():
             return ALLOW
         stripped = strip_checker_imitation(text)
@@ -576,8 +663,12 @@ class ModerationService:
         checker's template; otherwise each 1,000-character piece is judged
         alone, after a fixed neutral question - the person's text cannot steer
         that - and then with the person's question, cleaned. Either unsafe
-        blocks."""
+        blocks. First of all, the checker must be the one JARVIS knows (WP10
+        C3)."""
 
+        refusal = self._refusal(deadline)
+        if refusal is not None:
+            return refusal
         if not reply.strip():
             return ALLOW
         stripped = strip_checker_imitation(reply)
@@ -606,6 +697,8 @@ __all__ = [
     "BLOCKED_GENERAL_TEXT",
     "BLOCKED_SELF_HARM_TEXT",
     "CATEGORY_LABELS",
+    "CHANGED",
+    "CHECKER_CHANGED",
     "CHECKER_INSTRUCTIONS",
     "CHILD_SAFETY_LAYER",
     "DEFAULT_CLASSIFIER_MODEL",
@@ -613,6 +706,8 @@ __all__ = [
     "GUEST_BLOCKED_SELF_HARM_TEXT",
     "GUEST_SAFETY_LAYER",
     "GUEST_UNAVAILABLE_TEXT",
+    "IDENTITY_ATTEMPTS",
+    "IDENTITY_TIMEOUT_SECONDS",
     "INPUT",
     "INPUT_PIECE_CHARS",
     "KEEP_ALIVE",

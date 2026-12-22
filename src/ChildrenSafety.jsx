@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ChildClaudeSection } from "./ChildConsent.jsx";
+import { checkerState } from "./checkerState.js";
 
 // Plain names for the stored labels (jarvis/interfaces/moderation.py).
 export const CATEGORY_NAMES = {
@@ -31,6 +32,8 @@ export const CATEGORY_NAMES = {
   moderation_unavailable: "Not checked: the safety checker was not available",
   // ESR-0063 WP3 (H2, D-4): a neutral name - a pasted web page about AI can contain it too.
   checker_instructions: "Text that looks like the safety checker's own instructions",
+  // ESR-0063 WP10 C4: the checker on this computer was not the one JARVIS knows.
+  checker_changed: "Not checked: the safety checker on this computer had been changed",
 };
 
 export const DIRECTION_NAMES = {
@@ -54,11 +57,17 @@ export const LLAMA_ATTRIBUTION =
 
 function checkerText(ollama) {
   if (!ollama) return "Checking the safety checker…";
-  if (!ollama.running)
+  // ESR-0063 WP10 C5: by the checker's identity, never its name, as found at
+  // the checker's own address - which in the installed app may not be the
+  // conversation's (C7; Antigravity M2).
+  if (!ollama.classifier?.state && !ollama.running)
     return "The safety checker is not running, because Ollama is not running. Child and Guest conversations are refused until it is.";
-  if (!ollama.classifier?.installed)
-    return "The safety checker is not installed. Child and Guest conversations are refused until it is. Install it under Local AI.";
-  return "The safety checker is installed and ready.";
+  const checker = checkerState(ollama.classifier);
+  if (checker.ready) return "The safety checker is installed and ready.";
+  if (checker.problem) return `${checker.text} See AI models.`;
+  if (checker.offer === "download")
+    return "The safety checker is not installed. Child and Guest conversations are refused until it is. Install it under AI models.";
+  return `${checker.text} Child and Guest conversations are refused until it is fixed.`;
 }
 
 function SafetyEvents({ entry }) {

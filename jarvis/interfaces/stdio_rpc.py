@@ -36,6 +36,7 @@ import os
 import sys
 import threading
 import traceback
+import urllib.parse
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -43,6 +44,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO
 
+from jarvis import packaging
 from jarvis.agents.contracts import AgentRequest, SpecialistAgent
 from jarvis.agents.gia_agent import GiaObservabilityAgent
 from jarvis.agents.gia_engineering_agent import GiaEngineeringAgent
@@ -66,6 +68,7 @@ from jarvis.identity.service import ProfileService
 from jarvis.identity.store import ProfileStore
 from jarvis.interfaces import knowledge_graph
 from jarvis.interfaces.activity_tracker import ActivityTracker
+from jarvis.interfaces.checker_status import CheckerStatus
 from jarvis.interfaces.claude_key import ClaudeKeyManager
 from jarvis.interfaces.conversation import ConversationRequest
 from jarvis.interfaces.escalation import (
@@ -105,6 +108,7 @@ from jarvis.shared.errors import (
     ClientFacingValueError,
     public_type_name,
 )
+from jarvis.shared.profile_directory import home_is_profile
 from jarvis.shared.safe_locations import checked_http_url, checked_user_path
 from jarvis.shared.secret_store import SecretStore
 from jarvis.shared.settings import ALLOWED_RETENTION_DAYS, SETTINGS_FILENAME, SettingsStore
@@ -216,6 +220,39 @@ def _checked_env_url(environ: Mapping[str, str], name: str) -> str | None:
             name,
         )
         return None
+
+
+# The safety checker's address, in the installed app (ESR-0063 WP10 C7).
+THIS_COMPUTER_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def _on_this_computer(url: str) -> bool:
+    """True for an address that is exactly this computer: 127.0.0.1, ::1 or
+    localhost, any port, no user name or password. Narrower than
+    `sentinel.endpoints.is_this_computer` on purpose: no `*.localhost`, no
+    0.0.0.0."""
+
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        _ = parsed.port  # a port that is not a number is not an address
+    except ValueError:
+        return False
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        return False
+    return parsed.hostname in THIS_COMPUTER_HOSTS
+
+
+def moderation_endpoint(setting: str | None) -> tuple[str, bool]:
+    """Where the safety checker is asked, and whether a configured address was
+    ignored (WP10 C7). In the installed app it must be on this computer, so a
+    setting cannot send a child's messages to, or take its checker from,
+    another machine; otherwise Ollama's usual address is used and the screen
+    says so. A developer's run keeps any address."""
+
+    chosen = setting or OLLAMA_DEFAULT_ENDPOINT
+    if not packaging.is_installed_app() or _on_this_computer(chosen):
+        return chosen, False
+    return OLLAMA_DEFAULT_ENDPOINT, True
 
 
 def _clean_env(environ: Mapping[str, str], name: str) -> str | None:
@@ -471,7 +508,36 @@ def _build_home_assistant_agent(environ: Mapping[str, str]) -> HomeAssistantStat
 
 
 def _memory_db_path(environ: Mapping[str, str]) -> Path:
-    return Path(environ[MEMORY_DB_PATH_ENV_VAR]) if environ.get(MEMORY_DB_PATH_ENV_VAR) else DEFAULT_MEMORY_DB_PATH
+    value = _clean_env(environ, MEMORY_DB_PATH_ENV_VAR)
+    return Path(value) if value else DEFAULT_MEMORY_DB_PATH
+
+
+def identity_db_path(environ: Mapping[str, str]) -> Path:
+    """The identity database: `JARVIS_IDENTITY_DB_PATH`, or the default. The
+    one reading of the setting, used by the backend and the PIN reset tool, so
+    a blank value means "unset" in both (ESR-0063 WP10 C9)."""
+
+    value = _clean_env(environ, IDENTITY_DB_PATH_ENV_VAR)
+    return Path(value) if value else DEFAULT_IDENTITY_DB_PATH
+
+
+# Settings that move JARVIS's data away from the usual place (WP10 C9).
+DATA_LOCATION_ENV_VARS = (
+    IDENTITY_DB_PATH_ENV_VAR,
+    MEMORY_DB_PATH_ENV_VAR,
+    MEMORY_BACKUP_DIR_ENV_VAR,
+    LOG_DIR_ENV_VAR,
+)
+
+
+def unusual_data_location(environ: Mapping[str, str], home_matches: Callable[[], bool] = home_is_profile) -> bool:
+    """True when JARVIS's data may not be where the household expects: a
+    data-location setting is set, or the home folder is not the account's
+    own profile folder (WP10 C9). Says nothing of which, or where."""
+
+    if any(_clean_env(environ, name) for name in DATA_LOCATION_ENV_VARS):
+        return True
+    return not home_matches()
 
 
 def _log_dir(environ: Mapping[str, str]) -> Path:
@@ -700,17 +766,31 @@ def build_default_runtime(
     escalation_provider = _build_escalation_provider(environ, gateway, orchestrator, audit_recorder)
 
     ollama_endpoint = ollama_endpoint_setting or OLLAMA_DEFAULT_ENDPOINT
+    # Child and Guest conversations are checked by a local classifier on
+    # Ollama, on the processor (ESR-0061 WP6b, EIP-ESR0061-006 M1-M3), at its
+    # own address: on this computer in the installed app (ESR-0063 WP10 C7).
+    checker_endpoint, checker_address_ignored = moderation_endpoint(ollama_endpoint_setting)
+    if checker_address_ignored:
+        logger.warning(
+            "%s is not on this computer, so the safety checker uses Ollama on this computer.", OLLAMA_ENDPOINT_ENV_VAR
+        )
+    moderation = ModerationService(checker_endpoint)
+    checker = CheckerStatus(moderation, address_ignored=checker_address_ignored)
     ollama_setup = OllamaSetup(
         endpoint=ollama_endpoint,
         choice=model_choice,
         pulls=PullManager(
             ollama_endpoint,
-            # The catalog plus the safety checker (WP6b): both may be downloaded.
+            # The catalog plus the safety checker (WP6b): both may be downloaded,
+            # the checker where moderation asks it (WP10 C7).
             (*OLLAMA_CATALOG, OLLAMA_CLASSIFIER),
             disk_free=lambda: read_hardware(environ).free_disk_bytes,
+            endpoints={OLLAMA_CLASSIFIER.tag: checker_endpoint},
+            on_finished=checker.after_download,
         ),
         environ=environ,
         hardware_reader=lambda: read_hardware(environ),
+        checker_status=checker.snapshot,
     )
 
     runtime = GuardianRuntime(
@@ -723,9 +803,7 @@ def build_default_runtime(
         retention=RetentionService(
             audit_recorder, SettingsStore(_memory_db_path(environ).parent / SETTINGS_FILENAME)
         ),
-        # Child and Guest conversations are checked by a local classifier on the
-        # same Ollama, on the processor (ESR-0061 WP6b, EIP-ESR0061-006 M1-M3).
-        moderation=ModerationService(ollama_endpoint),
+        moderation=moderation,
     )
     # Voice is checked and loaded in the background once the server starts,
     # never here (ESR-0062 WP3, V5): start-up never waits for, or fails
@@ -820,12 +898,7 @@ class StdioRpcServer:
         if identity_service is not None:
             self._identity_service = identity_service
         else:
-            identity_db_path = (
-                Path(os.environ[IDENTITY_DB_PATH_ENV_VAR])
-                if os.environ.get(IDENTITY_DB_PATH_ENV_VAR)
-                else DEFAULT_IDENTITY_DB_PATH
-            )
-            self._identity_service = ProfileService(ProfileStore(identity_db_path))
+            self._identity_service = ProfileService(ProfileStore(identity_db_path(os.environ)))
             # A new start never inherits an Adult or Administrator session once
             # a PIN is set (ESR-0061 WP7, review finding F6).
             if self._identity_service.begin_app_session():
@@ -838,6 +911,9 @@ class StdioRpcServer:
         # Keeping the local models loaded (ESR-0063 WP3 D-5, EBG-0198): built
         # and started by `run` only, so tests never load real models.
         self._warmup: ModelWarmup | None = None
+        # Read once: the settings and the account cannot change while running
+        # (ESR-0063 WP10 C9).
+        self._unusual_data_location = unusual_data_location(os.environ)
         setup = self._runtime.ollama_setup
         if setup is not None:
             setup.pulls.set_notifier(self._emit_notification)
@@ -1496,9 +1572,21 @@ class StdioRpcServer:
             "Only an Administrator or Adult profile can download or change the local model.",
         )
 
+    def _require_checker_manager(self) -> None:
+        """Only an Administrator downloads or stops a download of the safety
+        checker (ESR-0063 WP10 C10, D-2)."""
+
+        _require_role(
+            self._identity_service.active_profile(),
+            ADMINISTRATOR_ROLES,
+            "Only an Administrator can download the safety checker.",
+        )
+
     def _ollama_pull(self, params: dict[str, Any]) -> dict[str, Any]:
         model = self._require_model_tag(params)
         self._require_model_manager()
+        if model == OLLAMA_CLASSIFIER.tag:
+            self._require_checker_manager()
         return self._ollama().pulls.start(model)
 
     def _ollama_pull_status(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -1506,6 +1594,9 @@ class StdioRpcServer:
 
     def _ollama_cancel_pull(self, params: dict[str, Any]) -> dict[str, Any]:
         self._require_model_manager()
+        running = self._ollama().pulls.snapshot()
+        if running.get("active") and running.get("model") == OLLAMA_CLASSIFIER.tag:
+            self._require_checker_manager()
         return {"cancelled": self._ollama().pulls.cancel()}
 
     def _ollama_use_model(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -1624,6 +1715,11 @@ class StdioRpcServer:
             "speechAvailable": self._runtime.speech_available,
             "providers": list(self._runtime.configured_providers()),
             "policyEngine": type(gateway.policy_engine).__name__ if gateway is not None else None,
+            # WP10 C9: a yes or no, never the place, and only for an Adult or
+            # Administrator (or before anyone is set up).
+            "unusualDataLocation": self._unusual_data_location if self._sees_household_notes(
+                self._identity_service.active_profile()
+            ) else False,
         }
 
     def _knowledge_graph(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -1772,7 +1868,7 @@ class StdioRpcServer:
         if backup_dir_param:
             backup_dir = Path(backup_dir_param)
         else:
-            env_value = os.environ.get(MEMORY_BACKUP_DIR_ENV_VAR)
+            env_value = _clean_env(os.environ, MEMORY_BACKUP_DIR_ENV_VAR)
             backup_dir = Path(env_value) if env_value else DEFAULT_MEMORY_BACKUP_DIR
         # EBG-0132 (ESR-0059 WP14): a backup holds every profile's memories.
         _require_role(

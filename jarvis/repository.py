@@ -14,6 +14,12 @@ otherwise the checkout this package sits in. When neither is a git checkout,
 `RepositoryUnavailableError` says so plainly, with no internal paths - the
 honest "not available on this installation" outcome, matching the project's
 absent-means-unavailable pattern (Kokoro, Whisper, Home Assistant).
+
+In the installed app neither is offered at all (ESR-0063 WP10 C8, extended
+to the knowledge graph by the Programme Sponsor on 21 December 2026): both
+would run `git` in whatever folder `JARVIS_REPOSITORY_ROOT` names, which a
+program on the computer could set. So the refusal is made here, once,
+before any folder is chosen.
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
+from jarvis import packaging
 from jarvis.shared.errors import ClientFacingError
 
 REPOSITORY_ROOT_ENV_VAR = "JARVIS_REPOSITORY_ROOT"
@@ -33,6 +40,7 @@ UNAVAILABLE_MESSAGE = (
     "No JARVIS source repository is available to this installation. "
     f"Set {REPOSITORY_ROOT_ENV_VAR} to a git checkout of the project to enable this."
 )
+ONLY_FROM_SOURCE_MESSAGE = "This is only available when JARVIS is run from source."
 GIT_FAILED_MESSAGE = "The JARVIS source repository could not be read with git."
 
 
@@ -49,6 +57,8 @@ def resolve_repository_root(environ: Mapping[str, str] | None = None) -> Path:
     merely because git is not installed.
     """
 
+    if packaging.is_installed_app():
+        raise RepositoryUnavailableError(ONLY_FROM_SOURCE_MESSAGE)
     environ = os.environ if environ is None else environ
     explicit = (environ.get(REPOSITORY_ROOT_ENV_VAR) or "").strip()
     candidate = Path(explicit) if explicit else _PACKAGE_CHECKOUT

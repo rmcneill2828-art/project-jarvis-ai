@@ -335,15 +335,22 @@ class PullManager:
         clock: Callable[[], float] = time.monotonic,
         disk_free: Callable[[], int | None] = lambda: None,
         rules: BudgetRules = BUDGET_RULES,
+        endpoints: Mapping[str, str] | None = None,
+        on_finished: Callable[[str, str], None] | None = None,
     ) -> None:
         # Only http:// or https:// (ESR-0062 WP2, F3): urllib would open file://.
         self._endpoint = checked_http_url(endpoint).rstrip("/")
+        # A model downloaded at another address: the safety checker, at
+        # moderation's own (ESR-0063 WP10 C7).
+        self._endpoints = {tag: checked_http_url(url).rstrip("/") for tag, url in (endpoints or {}).items()}
         self._models = {model.tag: model for model in models}
         self._opener = opener
         self._clock = clock
         self._disk_free = disk_free
         self._rules = rules
         self._notify: Notifier = lambda method, params: None
+        # Told of every finished download before the screen is (WP10 C6).
+        self._on_finished = on_finished
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._cancel = threading.Event()
@@ -427,7 +434,7 @@ class PullManager:
         status = "starting"
         try:
             request = urllib.request.Request(
-                f"{self._endpoint}/api/pull",
+                f"{self._endpoints.get(tag, self._endpoint)}/api/pull",
                 data=json.dumps({"model": tag, "stream": True}).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
@@ -465,6 +472,11 @@ class PullManager:
                 self._progress(layers, "success", tag)
             with self._lock:
                 self._state.update(active=False, status=outcome)
+            if self._on_finished is not None:
+                try:
+                    self._on_finished(tag, outcome)
+                except Exception as exc:  # noqa: BLE001 - the screen must still hear the download ended
+                    logger.warning("Checking a finished download failed: %s", type(exc).__name__)
             self._notify("ollama.pullFinished", {"model": tag, "outcome": outcome})
 
 
@@ -488,6 +500,7 @@ class OllamaSetup:
         path_exists: Callable[[Path], bool] = Path.exists,
         hardware_reader: Callable[[], HardwareInfo] | None = None,
         models: tuple[CatalogModel, ...] = MODELS,
+        checker_status: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         self._endpoint = checked_http_url(endpoint or DEFAULT_ENDPOINT).rstrip("/")
         self._choice = choice
@@ -499,6 +512,9 @@ class OllamaSetup:
         self._path_exists = path_exists
         self._models = models
         self._hardware_reader = hardware_reader or (lambda: read_hardware(self._environ))
+        # The safety checker's state comes from its identity, not its name
+        # (ESR-0063 WP10 C5); without one, only the name is known.
+        self._checker_status = checker_status
 
     @property
     def pulls(self) -> PullManager:
@@ -556,11 +572,16 @@ class OllamaSetup:
             "modelSource": self._choice.source,
             # The Child and Guest safety checker (ESR-0061 WP6b). Without it those
             # conversations are refused, by design (fail closed, M3).
-            "classifier": {"model": CLASSIFIER.tag, "installed": tags is not None and CLASSIFIER.tag in tags},
+            "classifier": self._classifier(tags),
         }
         if not running:
             result["install"] = {"url": DOWNLOAD_PAGE_URL, "steps": list(install_steps(self._system)), "installed": installed}
         return result
+
+    def _classifier(self, tags: tuple[str, ...] | None) -> dict[str, Any]:
+        if self._checker_status is not None:
+            return self._checker_status()
+        return {"model": CLASSIFIER.tag, "installed": tags is not None and CLASSIFIER.tag in tags}
 
     def recommendation(self) -> dict[str, Any]:
         hardware = self._hardware_reader()
@@ -594,7 +615,7 @@ class OllamaSetup:
             "diskOk": advice.disk_ok,
             "models": [describe(model) for model in self._models],
             # Needed only for Child or Guest profiles; about 1.6 GB more on disk.
-            "classifier": describe(CLASSIFIER),
+            "classifier": {**(describe(CLASSIFIER) or {}), **self._classifier(tags)},
         }
 
     def use_model(self, tag: str) -> dict[str, Any]:

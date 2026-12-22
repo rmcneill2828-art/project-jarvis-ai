@@ -741,6 +741,9 @@ def test_guardian_converse_reports_honest_failure_when_no_provider_can_answer(tm
 
 def test_platform_status_reflects_real_runtime_state(tmp_path):
     server = _server(tmp_path)
+    # Read from this computer's settings at start (ESR-0063 WP10 C9); fixed
+    # here so the test does not depend on them.
+    server._unusual_data_location = False
 
     response = server.handle_line(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "platform.status", "params": {}}))
 
@@ -753,6 +756,7 @@ def test_platform_status_reflects_real_runtime_state(tmp_path):
         "speechAvailable": False,
         "providers": ["ollama"],
         "policyEngine": "TrustTierPolicy",
+        "unusualDataLocation": False,
     }
 
 

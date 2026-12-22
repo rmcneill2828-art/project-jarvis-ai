@@ -55,11 +55,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 
+from jarvis import packaging
 from jarvis.repository import (
     GIT_FAILED_MESSAGE,
     RepositoryUnavailableError,
     resolve_repository_root,
 )
+from jarvis.shared.errors import ClientFacingValueError
 
 logger = logging.getLogger(__name__)
 
@@ -299,6 +301,9 @@ class RealEngineeringStateReader:
         return current_repository_baseline, latest_registered_session, latest_registered_session_status
 
 
+ONLY_FROM_SOURCE_MESSAGE = "The engineering view is only available when JARVIS is run from source."
+
+
 class EngineeringStateObserver:
     """GIA Phase 3: observes and publishes real repository engineering state.
 
@@ -322,6 +327,11 @@ class EngineeringStateObserver:
         read.
         """
 
+        # The installed app has no repository, and must never run `git` or
+        # Python from wherever a setting points (ESR-0063 WP10 C8): refused
+        # before anything runs.
+        if packaging.is_installed_app():
+            raise ClientFacingValueError(ONLY_FROM_SOURCE_MESSAGE)
         branch = self._reader.branch()
         uncommitted_files = self._reader.uncommitted_file_count()
         sha, message = self._reader.last_commit()

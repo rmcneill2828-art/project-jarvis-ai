@@ -106,9 +106,11 @@ class ModelWarmup:
             raise
         return True
 
-    def _generate(self, body: dict[str, object], timeout: float) -> bool:
+    def _generate(self, body: dict[str, object], timeout: float, endpoint: str | None = None) -> bool:
         try:
-            raw = self._transport(f"{self._endpoint}/api/generate", json.dumps(body).encode("utf-8"), timeout)
+            raw = self._transport(
+                f"{endpoint or self._endpoint}/api/generate", json.dumps(body).encode("utf-8"), timeout
+            )
             payload = json.loads(raw)
         except (OSError, urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException) as error:
             logger.info("A local model could not be loaded (%s).", type(error).__name__)
@@ -143,22 +145,26 @@ class ModelWarmup:
     def unload(self) -> None:
         """Let the models go when JARVIS closes (best effort, quick)."""
 
-        candidates = [self._loaded_model, self._moderation.model if self._moderation else None]
+        # (address, model): the checker is let go at moderation's own address,
+        # which can differ from the conversation model's (ESR-0063 WP10 C7).
+        candidates: list[tuple[str, str | None]] = [(self._endpoint, self._loaded_model)]
+        if self._moderation is not None:
+            candidates.append((self._moderation.endpoint, self._moderation.model))
         try:
-            candidates.append(self._current_model())  # a model chosen after start (review L3)
+            candidates.append((self._endpoint, self._current_model()))  # a model chosen after start (review L3)
         except Exception as error:  # noqa: BLE001 - closing must not fail
             logger.info("The chosen model could not be read on closing (%s).", type(error).__name__)
-        models = list(dict.fromkeys(model for model in candidates if model))
+        targets = list(dict.fromkeys((endpoint, model) for endpoint, model in candidates if model))
         # All at once, so closing waits about a second in all, not a second
         # per model (ESR-0063 WP7, EIP-ESR0063-007 F5).
         threads = [
             threading.Thread(
                 target=self._generate,
-                args=({"model": model, "keep_alive": 0}, UNLOAD_TIMEOUT_SECONDS),
+                args=({"model": model, "keep_alive": 0}, UNLOAD_TIMEOUT_SECONDS, endpoint),
                 name="jarvis-model-unload",
                 daemon=True,
             )
-            for model in models
+            for endpoint, model in targets
         ]
         for thread in threads:
             thread.start()
