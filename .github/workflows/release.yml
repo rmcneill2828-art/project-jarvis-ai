@@ -81,7 +81,7 @@ jobs:
           sha256sum "$installer" > "$installer.sha256"
           echo "INSTALLER_PATH=$installer" >> "$GITHUB_ENV"
           echo "CHECKSUM_PATH=$installer.sha256" >> "$GITHUB_ENV"
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 (rollback: 8a0cd651e5b2365bd640854a3fa5dfc70e4875f3, v3.0.4)
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.0.6 (rollback: 8a0cd651e5b2365bd640854a3fa5dfc70e4875f3, v3.0.4)
         with:
           files: |
             ${{ env.INSTALLER_PATH }}
@@ -148,7 +148,7 @@ jobs:
           shasum -a 256 "$image" > "$image.sha256"
           echo "IMAGE_PATH=$image" >> "$GITHUB_ENV"
           echo "CHECKSUM_PATH=$image.sha256" >> "$GITHUB_ENV"
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 (rollback: 8a0cd651e5b2365bd640854a3fa5dfc70e4875f3, v3.0.4)
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.0.6 (rollback: 8a0cd651e5b2365bd640854a3fa5dfc70e4875f3, v3.0.4)
         with:
           files: |
             ${{ env.IMAGE_PATH }}
