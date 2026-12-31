@@ -21,6 +21,7 @@ from jarvis.interfaces.conversation import (
     ModerationBlock,
 )
 from jarvis.interfaces.escalation import NOT_AVAILABLE_RESPONSE, MeteredCloudConversationProvider
+from jarvis.interfaces.model_warmup import KeepAlive
 from jarvis.interfaces.moderation import (
     GUEST_SAFETY_LAYER,
     INPUT,
@@ -83,8 +84,12 @@ class GuardianRuntime:
         claude_keys: ClaudeKeyManager | None = None,
         retention: RetentionService | None = None,
         moderation: ModerationService | None = None,
+        keep_alive: KeepAlive | None = None,
     ) -> None:
         self._config = config or GuardianRuntimeConfig()
+        # What JARVIS has asked Ollama to keep loaded, let go on closing
+        # (ESR-0063 WP12, EBG-0213). None in tests that do not exercise it.
+        self._keep_alive = keep_alive
         # The classifier for Child and Guest conversations (ESR-0061 WP6b). None
         # means no check is possible, so those conversations fail closed (M3).
         self._moderation = moderation
@@ -236,6 +241,10 @@ class GuardianRuntime:
     @property
     def moderation(self) -> ModerationService | None:
         return self._moderation
+
+    @property
+    def keep_alive(self) -> KeepAlive | None:
+        return self._keep_alive
 
     def _moderate(self, check) -> ModerationVerdict:
         """Run one check, failing closed when there is no classifier (M3)."""

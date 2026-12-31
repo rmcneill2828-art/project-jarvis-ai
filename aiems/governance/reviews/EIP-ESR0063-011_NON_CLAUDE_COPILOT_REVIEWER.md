@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-011 |
 | Title | Engineering Implementation Package: WP11 A Non-Claude Model for GitHub Copilot Reviews |
-| Version | 0.4 |
-| Status | **Design approved** by the Programme Sponsor (22 December 2026; D-1 to D-3 as recommended); **built**; implementation review Conditional Pass, addressed; live check passed; for approval |
+| Version | 0.5 |
+| Status | **Design approved** by the Programme Sponsor (22 December 2026; D-1 to D-3 as recommended); **built**; implementation review Conditional Pass, addressed; live check passed; **approved and committed `da80aa8`** (22 December 2026); CI green; post-commit reviews Pass |
 | Session | ESR-0063 |
 | Work Package | WP11 |
 | Risk class | Low (review tooling: one constant, its use, its tests; records). No product code. It decides how independent every later review is, so its design is put to the Programme Sponsor. |
@@ -121,7 +121,7 @@ No new dependency, operating-system feature or CI change. GitHub Copilot's terms
 
 ---
 
-# 11. Implementation (v0.3)
+# 9A. Implementation
 
 Built 22 December 2026 as designed, no deviations:
 
@@ -133,13 +133,16 @@ Built 22 December 2026 as designed, no deviations:
 
 **Implementation review - GitHub Copilot with `gpt-5.3-codex` (bridge `ESR-0063`/`WP11-impl`, 22 December 2026): Conditional Pass**, no High or Medium. C1 to C3 as designed; no way to `auto` or a Claude model; the withdrawn-model check runs after the verdict check, so it cannot misfire on a review that quotes it, and is narrow; the tests are meaningful (85 passed). One Low: PST-0001 was in the commit contents but not yet changed - **fixed** (3.67). Antigravity's review is owed after the commit (D-2), by 29 December 2026 or the session's close.
 
+**After the commit.** Approved through the Sponsor Approval Service (2026-12-22T12:42:58Z on `4ebcdba`) and committed `da80aa8` (22 December 2026); CI run 51068323013 green (WebKit's known failures, EBG-0214, aside). Post-commit review GitHub Copilot with `gpt-5.3-codex`: **Pass**, no findings. **Antigravity's owed review (bridge `ESR-0063`/`WP11-post-agy`, 23 December 2026, Gemini, medium): Pass**, within D-2's limit, two Lows, both fixed with ESR-0063 WP12: L1, the pinned model and exit 2 not yet in `scripts/README.md` or PST-0001's workflow; L2, the session report's wording for WP10b and WP11, and this document's sections out of order (Section 9A was numbered 11 and placed before Section 10).
+
 ---
 
 # 10. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.5 | 24 December 2026 | Claude Engineering Implementer | ESR-0063 WP12: committed and both post-commit reviews recorded; Antigravity's Lows fixed (sections in order). |
 | 0.4 | 22 December 2026 | Claude Engineering Implementer | Live check passed; implementation review addressed. |
-| 0.3 | 22 December 2026 | Claude Engineering Implementer | Design approved; built (Section 11). |
+| 0.3 | 22 December 2026 | Claude Engineering Implementer | Design approved; built (Section 9A, numbered 11 until 0.5). |
 | 0.2 | 22 December 2026 | Claude Engineering Implementer | Design review addressed: C2 either stream, C3 tests, D-2 time limit. |
 | 0.1 | 22 December 2026 | Claude Engineering Implementer | Drafted after WP10's post-commit reviews found Copilot reviewing with Claude Sonnet 5.5. |

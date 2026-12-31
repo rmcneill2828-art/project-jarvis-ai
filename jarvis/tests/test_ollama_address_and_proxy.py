@@ -19,6 +19,7 @@ import pytest
 
 from jarvis.interfaces import model_warmup, moderation, ollama_setup
 from jarvis.interfaces.model_warmup import ModelWarmup
+from jarvis.tests.checker_fixture import with_known_checker
 from sentinel import ollama_provider
 from sentinel.endpoints import is_this_computer, open_url
 
@@ -169,7 +170,9 @@ def _slow_transport(seconds: float, calls: list[str]):
 
 def test_the_models_are_let_go_at_the_same_time():
     calls: list[str] = []
-    service = moderation.ModerationService("http://127.0.0.1:11434")
+    # Never the real Ollama: before ESR-0063 WP12 this checker had no fake, so
+    # every run loaded the real checker on the computer and left it loaded.
+    service = moderation.ModerationService("http://127.0.0.1:11434", transport=with_known_checker(lambda url, body, timeout: b"{}"))
     chosen = {"model": "qwen3.5:4b"}
     warmup = ModelWarmup(
         "http://127.0.0.1:11434",
@@ -195,7 +198,7 @@ def test_closing_never_waits_much_over_a_second_whatever_ollama_does():
     warmup = ModelWarmup(
         "http://127.0.0.1:11434",
         lambda: "qwen3.5:4b",
-        moderation.ModerationService("http://127.0.0.1:11434"),
+        moderation.ModerationService("http://127.0.0.1:11434", transport=with_known_checker(lambda url, body, timeout: b"{}")),
         transport=_slow_transport(5.0, calls),
         start_thread=lambda _target: None,
     )

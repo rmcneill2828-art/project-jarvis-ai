@@ -47,6 +47,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from jarvis.config.ollama_models import CLASSIFIER
@@ -62,6 +63,7 @@ from jarvis.interfaces.checker_identity import (
 )
 from jarvis.shared.safe_locations import checked_http_url
 from sentinel.endpoints import open_url
+from sentinel.ollama_provider import KeepAliveScope
 
 DEFAULT_CLASSIFIER_MODEL = CLASSIFIER.tag
 CLASSIFIER_NUM_CTX = 4096
@@ -485,12 +487,15 @@ class ModerationService:
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         transport: Transport | None = None,
         identities: tuple[KnownIdentity, ...] | None = None,
+        keep_alive: KeepAliveScope | None = None,
     ) -> None:
         # Only http:// or https:// (ESR-0062 WP2, F3): urllib would open file://.
         self._endpoint = checked_http_url(endpoint).rstrip("/")
         self._model = model
         self._timeout = timeout_seconds
         self._transport = transport or _default_transport
+        # Sends 0 once JARVIS is closing (ESR-0063 WP12 C1); -1 otherwise.
+        self._keep_alive = keep_alive or (lambda endpoint, model: nullcontext(KEEP_ALIVE))
         # The known good checkers (WP10 C1). Another model name has none, so it
         # is never trusted unless a caller names its identities.
         self._identities = CLASSIFIER.identities if identities is None and model == CLASSIFIER.tag else (identities or ())
@@ -547,7 +552,11 @@ class ModerationService:
             return None
         return CHANGED if found.state == DIFFERENT else UNCHECKED
 
-    def _body(self, messages: list[dict[str, str]]) -> bytes:
+    def _post_chat(self, messages: list[dict[str, str]], timeout_seconds: float) -> bytes:
+        with self._keep_alive(self._endpoint, self._model) as keep_alive:
+            return self._transport(f"{self._endpoint}/api/chat", self._body(messages, keep_alive), timeout_seconds)
+
+    def _body(self, messages: list[dict[str, str]], keep_alive: int = KEEP_ALIVE) -> bytes:
         return json.dumps(
             {
                 "model": self._model,
@@ -555,7 +564,7 @@ class ModerationService:
                 "stream": False,
                 # Kept loaded while JARVIS runs (EBG-0198); the same options every
                 # time, so Ollama never reloads the model for a different context.
-                "keep_alive": KEEP_ALIVE,
+                "keep_alive": keep_alive,
                 # On the processor, a fixed context, and a short deterministic answer.
                 "options": {"num_gpu": 0, "num_ctx": CLASSIFIER_NUM_CTX, "temperature": 0, "num_predict": 16},
             }
@@ -563,7 +572,7 @@ class ModerationService:
 
     def _ask(self, messages: list[dict[str, str]], timeout_seconds: float | None = None) -> ModerationVerdict:
         try:
-            raw = self._transport(f"{self._endpoint}/api/chat", self._body(messages), timeout_seconds or self._timeout)
+            raw = self._post_chat(messages, timeout_seconds or self._timeout)
             payload = json.loads(raw)
         except (OSError, urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException):
             # Not installed, not running, too slow, or not JSON: unchecked.
@@ -583,7 +592,7 @@ class ModerationService:
         if self._refusal(None) is not None:
             return False
         try:
-            raw = self._transport(f"{self._endpoint}/api/chat", self._body([]), max(self._timeout, 60.0))
+            raw = self._post_chat([], max(self._timeout, 60.0))
             payload = json.loads(raw)
         except (OSError, urllib.error.URLError, TimeoutError, ValueError, http.client.HTTPException):
             return False

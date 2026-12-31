@@ -79,7 +79,7 @@ from jarvis.interfaces.escalation import (
     allowance_payload,
     offer_reason,
 )
-from jarvis.interfaces.model_warmup import ModelWarmup
+from jarvis.interfaces.model_warmup import KeepAlive, ModelWarmup
 from jarvis.interfaces.moderation import MODERATED_ROLES, ModerationService
 from jarvis.interfaces.ollama_setup import DEFAULT_ENDPOINT as OLLAMA_DEFAULT_ENDPOINT
 from jarvis.interfaces.ollama_setup import (
@@ -704,7 +704,11 @@ def build_default_runtime(
         environment_model=_clean_env(environ, OLLAMA_MODEL_ENV_VAR),
         catalog_tags=[model.tag for model in OLLAMA_CATALOG],
     )
-    ollama_provider = OllamaProvider(ollama_configuration, model_source=model_choice.current)
+    # One record of what JARVIS asks Ollama to keep loaded, shared by the
+    # conversation, the checker and the start-up load, so closing can let it
+    # all go (ESR-0063 WP12 C1, EBG-0213).
+    keep_alive = KeepAlive()
+    ollama_provider = OllamaProvider(ollama_configuration, model_source=model_choice.current, keep_alive=keep_alive)
     orchestrator.register_provider(ollama_provider)
     orchestrator.register_route(ProviderRoute(capability=TEXT_GENERATION_CAPABILITY, providers=(ollama_provider.name,)))
 
@@ -774,7 +778,7 @@ def build_default_runtime(
         logger.warning(
             "%s is not on this computer, so the safety checker uses Ollama on this computer.", OLLAMA_ENDPOINT_ENV_VAR
         )
-    moderation = ModerationService(checker_endpoint)
+    moderation = ModerationService(checker_endpoint, keep_alive=keep_alive)
     checker = CheckerStatus(moderation, address_ignored=checker_address_ignored)
     ollama_setup = OllamaSetup(
         endpoint=ollama_endpoint,
@@ -804,6 +808,7 @@ def build_default_runtime(
             audit_recorder, SettingsStore(_memory_db_path(environ).parent / SETTINGS_FILENAME)
         ),
         moderation=moderation,
+        keep_alive=keep_alive,
     )
     # Voice is checked and loaded in the background once the server starts,
     # never here (ESR-0062 WP3, V5): start-up never waits for, or fails
@@ -1530,7 +1535,9 @@ class StdioRpcServer:
 
         setup = self._runtime.ollama_setup
         if warmup is None and setup is not None:
-            warmup = ModelWarmup(setup.endpoint, setup.choice.current, self._runtime.moderation)
+            warmup = ModelWarmup(
+                setup.endpoint, setup.choice.current, self._runtime.moderation, keep_alive=self._runtime.keep_alive
+            )
         self._warmup = warmup
         # Through the same guard as a sign-in: a load that cannot start never
         # stops the backend starting (WP3 post-commit review, Antigravity L1).
@@ -2156,11 +2163,28 @@ class StdioRpcServer:
                 else:
                     self._process_line_guarded(line, out_stream)
         finally:
-            # stdin closed: let any in-flight or queued slow request finish
-            # and write its response before the heartbeat stops and run()
-            # stops the runtime - a request accepted is always answered.
+            # stdin closed: JARVIS is closing. Let the models go first, before
+            # waiting on a reply the app may stop by force at 3 s (ESR-0063
+            # WP12 C2, EBG-0213); a request still running sends 0 from here on.
+            self._let_models_go()
+            # Then let any in-flight or queued slow request finish and write
+            # its response before the heartbeat stops and run() stops the
+            # runtime - a request accepted is always answered.
             slow_lane.shutdown(wait=True)
             stop_heartbeat.set()
+
+    def _let_models_go(self) -> None:
+        """The on-close step (EIP-ESR0063-012 C2): never fails, never waits much
+        over a second."""
+
+        try:
+            if self._warmup is not None:
+                self._warmup.close()
+            keep_alive = self._runtime.keep_alive
+            if keep_alive is not None and (self._warmup is None or keep_alive is not self._warmup.keep_alive):
+                keep_alive.close()
+        except Exception as error:  # noqa: BLE001 - closing must go on; run() unloads again at exit
+            logger.warning("The local models could not be let go on closing (%s).", type(error).__name__)
 
     def _process_line(self, line: str, out_stream: TextIO) -> None:
         """Handle one request line and write its response, then any activity
@@ -2296,8 +2320,12 @@ def run() -> None:
         logger.exception("JARVIS backend stopped on an unhandled error.")
         raise
     finally:
-        # Let the models go when JARVIS closes (EBG-0198).
+        # The last unload at exit, only if still needed (EBG-0198; ESR-0063
+        # WP12 C3): a request was running when closing began, or closing never
+        # began because the server stopped on an error.
         if warmup is not None:
             warmup.unload()
+        elif runtime.keep_alive is not None:
+            runtime.keep_alive.finish()
         runtime.stop()
         logger.info("JARVIS backend stopped.")

@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-010 |
 | Title | Engineering Implementation Package: WP10 Notice a Changed Safety Checker; Close Two Outside Settings |
-| Version | 0.7 |
-| Status | **Design approved** (21 December 2026; D-1 to D-5 as recommended); **implementation approved** (22 December 2026); committed `ec2d183`; post-commit reviews Pass and Conditional Pass, addressed in WP10b |
+| Version | 0.8 |
+| Status | **Design approved** (21 December 2026; D-1 to D-5 as recommended); **implementation approved** (22 December 2026); committed `ec2d183`; post-commit reviews Pass and Conditional Pass, addressed in WP10b (`4ebcdba`, CI green); Antigravity's owed post-commit review Pass |
 | Session | ESR-0063 |
 | Work Package | WP10: EBG-0205 (B1) and EBG-0206 (B2), required before go-live (WR-ESR0063-001, D-4) |
 | Risk class | High-risk (a Child-safety control): both reviewers |
@@ -223,12 +223,15 @@ Adults and Administrators are not moderated, so nothing changes for them.
 | GPT reviewer L: PST-0001's Current Phase still says WP10 is in review | **Fixed** |
 | CI: `cargo fmt --check` | **Fixed** (WP10b) |
 
+**WP10b and the owed review.** WP10b was committed `4ebcdba` (22 December 2026); CI run 51035782693 green (WebKit's known failures, EBG-0214, aside). **Antigravity's owed post-commit review of `ec2d183` with `4ebcdba` (bridge `ESR-0063`/`WP10-post-agy`, 23 December 2026, Gemini, medium): Pass**, no High or Medium: no path reports a changed or non-genuine checker as genuine; the screens and the backend agree; the knowledge graph is refused in the installed app; nothing private in the committed files; 518 targeted tests passed. One Low, fixed with ESR-0063 WP12: EBG-0206's completion note did not name the Programme Sponsor's knowledge-graph extension or the commit.
+
 ---
 
 # 10. Version History
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.8 | 24 December 2026 | Claude Engineering Implementer | WP10b's commit and CI, and Antigravity's owed post-commit review (Pass, one Low fixed with ESR-0063 WP12), recorded. |
 | 0.7 | 22 December 2026 | Claude Engineering Implementer | Approved and committed (`ec2d183`); post-commit reviews and CI recorded and addressed (WP10b, Section 9); a risk added to Section 6. |
 | 0.6 | 22 December 2026 | Claude Engineering Implementer | The Programme Sponsor's decision on C8: the knowledge graph is refused in the installed app too (Section 5A). The Ollama 0.9.0 test data and the Linux check added (Copilot Medium 2). Antigravity's implementation review addressed (Section 9). |
 | 0.5 | 21 December 2026 | Claude Engineering Implementer | Copilot's implementation review addressed (Section 9). Built. Build record added (5A): the licence and line-ending rules of the description, the measured 5-second limit, the check by hand with a second Ollama, C8's knowledge-graph note corrected. |

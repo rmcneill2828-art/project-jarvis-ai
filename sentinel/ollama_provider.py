@@ -13,6 +13,7 @@ import json
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 
 from sentinel.endpoints import open_url, require_http_endpoint
 from sentinel.provider_config import ProviderConfiguration, RetryPolicy
@@ -29,6 +30,20 @@ from sentinel.providers import (
 )
 
 Transport = Callable[[str, bytes, dict[str, str], float], bytes]
+# Given (address, model), a context around one request that gives the
+# `keep_alive` value to send (ESR-0063 WP12, EBG-0213). JARVIS passes one that
+# sends 0 once it is closing; standard-library types only, so Sentinel needs
+# nothing from JARVIS.
+KeepAliveScope = Callable[[str, str], AbstractContextManager[int]]
+
+# Kept loaded while the caller runs (ESR-0063 WP3 D-5, EBG-0198): Ollama
+# otherwise unloads a model after five idle minutes, and the next question
+# waits for a full load.
+KEEP_ALIVE_WHILE_RUNNING = -1
+
+
+def _always_keep(endpoint: str, model: str) -> AbstractContextManager[int]:
+    return nullcontext(KEEP_ALIVE_WHILE_RUNNING)
 
 # The address, not `localhost` (ESR-0063 WP7, EBG-0204): on Windows each
 # connection to `localhost` lost about a second trying IPv6 first, while Ollama
@@ -64,6 +79,7 @@ class OllamaProvider:
         configuration: ProviderConfiguration,
         transport: Transport | None = None,
         model_source: Callable[[], str] | None = None,
+        keep_alive: KeepAliveScope | None = None,
     ) -> None:
         if configuration.credential is not None:
             msg = "Ollama provider configuration must not carry a credential - the local API is unauthenticated."
@@ -77,6 +93,7 @@ class OllamaProvider:
         # the app takes effect without a restart (ESR-0061 WP3c). Falls back to
         # the configured default when unset or when it returns nothing usable.
         self._model_source = model_source
+        self._keep_alive = keep_alive or _always_keep
 
     @property
     def model(self) -> str:
@@ -113,10 +130,7 @@ class OllamaProvider:
             ),
             "stream": False,
             "think": False,
-            # Kept loaded while JARVIS runs (ESR-0063 WP3 D-5, EBG-0198): Ollama
-            # otherwise unloads a model after five idle minutes, and the next
-            # question waits for a full load.
-            "keep_alive": -1,
+            "keep_alive": KEEP_ALIVE_WHILE_RUNNING,  # set below, inside the keep-alive scope
             "options": {"num_ctx": DEFAULT_NUM_CTX},
         }
         if self._configuration.max_output_tokens is not None:
@@ -129,12 +143,14 @@ class OllamaProvider:
         timeout_seconds, deadline_capped = remaining_timeout_budget(self._configuration.timeout_seconds, request)
 
         try:
-            raw_response = self._transport(
-                f"{endpoint}/api/generate",
-                json.dumps(payload).encode("utf-8"),
-                headers,
-                timeout_seconds,
-            )
+            with self._keep_alive(endpoint, model) as keep_alive:
+                payload["keep_alive"] = keep_alive
+                raw_response = self._transport(
+                    f"{endpoint}/api/generate",
+                    json.dumps(payload).encode("utf-8"),
+                    headers,
+                    timeout_seconds,
+                )
         except urllib.error.HTTPError as exc:
             # Mirrors OpenAIProvider/GeminiProvider: HTTP status codes are
             # plain protocol-level integers, safe to surface and diagnostically
