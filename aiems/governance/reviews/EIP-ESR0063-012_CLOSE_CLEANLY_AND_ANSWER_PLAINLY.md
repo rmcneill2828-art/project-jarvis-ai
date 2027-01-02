@@ -8,8 +8,8 @@
 |-------|-------|
 | Artefact ID | EIP-ESR0063-012 |
 | Title | Engineering Implementation Package: WP12 Closing Lets the Models Go; JARVIS Answers without Talking about Itself |
-| Version | 0.5 |
-| Status | Design approved by the Programme Sponsor (24 December 2026, D-1 to D-3 as recommended); built: EBG-0213 done; D-2 measured, missed its mark, not shipped (the Programme Sponsor took the fallback); implementation review Antigravity Pass; committed on it by Programme Sponsor override (31 December 2026), Copilot's review owed on the committed change |
+| Version | 0.6 |
+| Status | Design approved by the Programme Sponsor (24 December 2026, D-1 to D-3 as recommended); built: EBG-0213 done; D-2 measured, missed its mark, not shipped (the Programme Sponsor took the fallback); implementation review Antigravity Pass; committed `8d5285a` on it by Programme Sponsor override (31 December 2026); CI green apart from EBG-0214; post-commit reviews Copilot and Antigravity Conditional Pass, addressed |
 | Session | ESR-0063 |
 | Work Package | WP12 |
 | Backlog items | EBG-0213 (Medium, fix before go-live); EBG-0212 (Low) |
@@ -212,6 +212,12 @@ D-2 met the half-count mark but **missed "at most 4" by one**; several of its fi
 
 **Programme Sponsor override (31 December 2026): commit on Antigravity's Pass.** EIP-ESR0063-011 D-2 lets work go on when Antigravity is out of quota, on Copilot's review; it does not cover Copilot being out. Rather than wait for Copilot's quota to return on 1 January, the Programme Sponsor directed the commit on Antigravity's implementation Pass and their own approval. Rechecked before the commit: the WP12 tests (198 passed), ruff, the repository check. **Owed:** GitHub Copilot (`gpt-5.3-codex`) reviews the committed change once its quota returns, within 7 days or before the session closes (the D-2 time limit, applied the other way round); its findings go to a follow-up, as post-commit findings do. Antigravity's own post-commit review follows as usual.
 
+**Commit and CI.** Committed `8d5285a` (31 December 2026) through the approval gate (1,931 passed, 6 skipped; repository check 0 errors). CI: every job green apart from `playwright-webkit`, the known failures of EBG-0214.
+
+**Post-commit review - GitHub Copilot, `gpt-5.3-codex` (bridge `ESR-0063`/`WP12-post`, 2 January 2027), the owed review: Conditional Pass.** No technical finding: every local model request runs in the scope, closing lets the models go before the wait, Sentinel imports nothing from `jarvis`, the default is unchanged; 198 tests passed; nothing private. M1 (Medium): PST-0001 still said WP12 awaited its commit. Fixed: PST-0001 3.69.
+
+**Post-commit review - Antigravity, Gemini, medium (bridge `ESR-0063`/`WP12-post-agy`, 2 January 2027): Conditional Pass.** The same M1, found fixed in the working tree, with REG-0001's PST-0001 entry to follow (done). L1 (Low): EBG-0217 named the PC's graphics card model and its boot-partition detail, both already public at ESR-0061; generalised (EBR-0001 1.264). Scope coverage, thread safety and the Sentinel boundary confirmed.
+
 **Programme Sponsor decision (24 December 2026), as recommended:** D-2's fallback, no persona change; EBG-0212 stays open with this measurement; the false blocks registered as EBG-0216 (High, before go-live) for a WP of their own. `config.py` and AAM-0001 are unchanged.
 
 ---
@@ -220,6 +226,7 @@ D-2 met the half-count mark but **missed "at most 4" by one**; several of its fi
 
 | Version | Date | Author | Summary |
 |---------|------|--------|---------|
+| 0.6 | 2 January 2027 | Claude Engineering Implementer | Commit `8d5285a`, CI, and both post-commit reviews (Conditional Pass) recorded and addressed. |
 | 0.5 | 31 December 2026 | Claude Engineering Implementer | Committed on Antigravity's implementation Pass by Programme Sponsor override (Copilot out of quota until 1 January); Copilot's review owed on the committed change; EBG-0217 carried in the commit. |
 | 0.4 | 24 December 2026 | Claude Engineering Implementer | Design approved (D-1 to D-3 as recommended); built; C5 and C7 recorded; D-2 missed its mark, fallback taken by the Programme Sponsor; EBG-0216 registered; commit contents as built. |
 | 0.3 | 23 December 2026 | Claude Engineering Implementer | Antigravity's design review addressed: `KeepAlive` records every pinned pair and repeats the unload while requests run; C7 gate and Child/Guest check; AAM-0001 parity. |
